@@ -2,12 +2,605 @@
  * Browser behavior for the site. The page content is rendered into index.html at build time
  * (see vite.config.js and scripts/render-content.mjs); this module only adds interactivity.
  */
-const SEARCH_DEBOUNCE_MS = 300;
+const SEARCH_DEBOUNCE_MS = 220;
+const SVG_NS = "http://www.w3.org/2000/svg";
 
+initBackgroundMesh();
 initSectionNav();
 initTimeline();
 initPublications();
+initLiquidGlass();
 initFooterYear();
+
+/**
+ * Subtle, low-resolution WebGL mesh gradient inspired by Paper Shaders (distortion=0.8, swirl=0.1)
+ * using the site's light pastel palette. Renders at <=256px and lets the GPU upscale cleanly.
+ */
+function initBackgroundMesh() {
+    const canvas = document.getElementById("bg-mesh");
+    if (!canvas) return;
+
+    const gl = canvas.getContext("webgl", {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        powerPreference: "low-power",
+        preserveDrawingBuffer: false
+    });
+    if (!gl) return;
+
+    const vertexSource = `
+        attribute vec2 a_pos;
+        varying vec2 v_uv;
+        void main() {
+            v_uv = a_pos * 0.5 + 0.5;
+            gl_Position = vec4(a_pos, 0.0, 1.0);
+        }
+    `;
+
+    const fragmentSource = `
+        precision mediump float;
+        varying vec2 v_uv;
+        uniform float u_time;
+        uniform vec2 u_res;
+
+        // Ultra-subtle light palette staying faithful to the original #f7f8fb -> #eceff4 tone
+        // with only gentle, airy hints of periwinkle blue, lavender, and rose mist.
+        const vec3 c0 = vec3(0.969, 0.974, 0.986); // #f7f8fb pearl mist
+        const vec3 c1 = vec3(0.902, 0.933, 0.984); // #e6eefb whisper sky blue
+        const vec3 c2 = vec3(0.933, 0.941, 0.980); // #eef0fa whisper periwinkle
+        const vec3 c3 = vec3(0.965, 0.949, 0.965); // #f6f2f6 ultra-subtle blush mist
+        const vec3 c4 = vec3(0.925, 0.937, 0.957); // #eceff4 cool slate base
+
+        mat2 rot(float a) {
+            float s = sin(a);
+            float c = cos(a);
+            return mat2(c, -s, s, c);
+        }
+
+        void main() {
+            vec2 aspect = vec2(u_res.x / max(u_res.y, 1.0), 1.0);
+            vec2 p = (v_uv - 0.5) * aspect;
+            float t = u_time * 0.16;
+
+            // Gentle vortex swirl (swirl = 0.1)
+            float r = length(p);
+            p = rot(0.1 * exp(-r * 1.35) * (1.0 + 0.25 * sin(t * 0.7))) * p;
+
+            // Organic domain warp (distortion = 0.8)
+            vec2 w = p;
+            w += 0.26 * vec2(
+                sin(p.y * 2.1 + t * 1.15) + 0.5 * cos(p.x * 1.7 - t * 0.85),
+                cos(p.x * 2.0 - t * 1.05) + 0.5 * sin(p.y * 1.8 + t * 0.9)
+            );
+            w += 0.14 * vec2(
+                sin(w.y * 3.2 - t * 0.7),
+                cos(w.x * 3.1 + t * 0.8)
+            );
+
+            // Drifting color spots along distinct Lissajous trajectories
+            vec2 s0 = vec2(-0.42 + 0.24 * sin(t * 0.8), 0.34 + 0.22 * cos(t * 0.65)) * aspect;
+            vec2 s1 = vec2(-0.36 + 0.28 * cos(t * 0.55 + 1.1), 0.36 + 0.22 * sin(t * 0.72)) * aspect;
+            vec2 s2 = vec2(0.42 + 0.26 * sin(t * 0.62 + 2.4), 0.18 + 0.28 * cos(t * 0.58)) * aspect;
+            vec2 s3 = vec2(0.28 + 0.30 * cos(t * 0.48 + 4.1), -0.34 + 0.24 * sin(t * 0.66)) * aspect;
+            vec2 s4 = vec2(-0.22 + 0.24 * sin(t * 0.52 + 5.2), -0.38 + 0.22 * cos(t * 0.6)) * aspect;
+
+            float w0 = exp(-dot(w - s0, w - s0) * 1.65);
+            float w1 = exp(-dot(w - s1, w - s1) * 1.85);
+            float w2 = exp(-dot(w - s2, w - s2) * 1.75);
+            float w3 = 0.72 * exp(-dot(w - s3, w - s3) * 2.15);
+            float w4 = exp(-dot(w - s4, w - s4) * 1.60);
+
+            float sum = w0 + w1 + w2 + w3 + w4 + 0.001;
+            vec3 col = (c0 * w0 + c1 * w1 + c2 * w2 + c3 * w3 + c4 * w4) / sum;
+
+            // Keep top slightly lighter and bottom subtly cooler, matching original vertical tone
+            col = mix(col, mix(vec3(0.969, 0.973, 0.984), vec3(0.925, 0.937, 0.957), 1.0 - v_uv.y), 0.42);
+
+            // Tiny triangular dither prevents 8-bit banding across soft pastel tones
+            float noise = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+            col += (noise - 0.5) / 255.0;
+
+            gl_FragColor = vec4(col, 1.0);
+        }
+    `;
+
+    function compile(type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+            gl.deleteShader(shader);
+            return null;
+        }
+        return shader;
+    }
+
+    const vertexShader = compile(gl.VERTEX_SHADER, vertexSource);
+    const fragmentShader = compile(gl.FRAGMENT_SHADER, fragmentSource);
+    if (!vertexShader || !fragmentShader) return;
+
+    const program = gl.createProgram();
+    gl.attachShader(program, vertexShader);
+    gl.attachShader(program, fragmentShader);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+    const posLoc = gl.getAttribLocation(program, "a_pos");
+    const timeLoc = gl.getUniformLocation(program, "u_time");
+    const resLoc = gl.getUniformLocation(program, "u_res");
+
+    gl.useProgram(program);
+    gl.enableVertexAttribArray(posLoc);
+    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const maxBufferDim = 256;
+    const targetFrameMs = 1000 / 30;
+    let elapsedSec = 0;
+    let lastTimestamp = 0;
+    let lastDrawTimestamp = 0;
+    let rafId = 0;
+
+    function resize() {
+        const vw = Math.max(1, window.innerWidth);
+        const vh = Math.max(1, window.innerHeight);
+        const scale = Math.min(1, maxBufferDim / Math.max(vw, vh));
+        canvas.width = Math.max(64, Math.round(vw * scale));
+        canvas.height = Math.max(64, Math.round(vh * scale));
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.uniform2f(resLoc, canvas.width, canvas.height);
+    }
+
+    function drawFrame() {
+        gl.uniform1f(timeLoc, elapsedSec);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    function tick(now) {
+        rafId = 0;
+        if (document.hidden || reducedMotionQuery.matches) return;
+
+        if (lastTimestamp > 0) {
+            elapsedSec += Math.min(0.1, (now - lastTimestamp) / 1000);
+        }
+        lastTimestamp = now;
+
+        if (now - lastDrawTimestamp >= targetFrameMs) {
+            lastDrawTimestamp = now;
+            drawFrame();
+        }
+
+        rafId = requestAnimationFrame(tick);
+    }
+
+    function syncPlayback() {
+        if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+        }
+        lastTimestamp = 0;
+        drawFrame();
+        if (!document.hidden && !reducedMotionQuery.matches) {
+            rafId = requestAnimationFrame(tick);
+        }
+    }
+
+    resize();
+    drawFrame();
+    canvas.classList.add("is-ready");
+    if (!reducedMotionQuery.matches) {
+        rafId = requestAnimationFrame(tick);
+    }
+
+    window.addEventListener("resize", () => {
+        resize();
+        drawFrame();
+    }, { passive: true });
+
+    document.addEventListener("visibilitychange", syncPlayback);
+    reducedMotionQuery.addEventListener?.("change", syncPlayback);
+}
+
+/**
+ * Physics-based Liquid Glass (Snell's law + convex squircle SVG displacement map + kube.io
+ * chromatic & directional hairline specular rim) applied progressively in Chromium to floating
+ * glass controls (navbar + sticky publication search pill).
+ * Safari and Firefox cleanly keep the native CSS frosted backdrop-filter fallback.
+ */
+function initLiquidGlass() {
+    const isChromium = Boolean(window.chrome) && !/Firefox/i.test(navigator.userAgent);
+    if (!isChromium) return;
+
+    const reducedTransparencyQuery = window.matchMedia("(prefers-reduced-transparency: reduce)");
+    const navCurrent = document.getElementById("nav-current");
+    const navList = document.getElementById("nav-list");
+    const searchField = document.getElementById("search-field");
+
+    const targets = [
+        navCurrent && {
+            el: navCurrent,
+            id: "lg-nav-current",
+            bezelRatio: 0.78,
+            thickness: 86,
+            blur: 0.9,
+            scaleRatio: 0.88,
+            specularOpacity: 0.44,
+            specularSaturation: 6
+        },
+        navList && {
+            el: navList,
+            id: "lg-nav-list",
+            bezelRatio: 0.8,
+            thickness: 58,
+            blur: 1.6,
+            scaleRatio: 0.7,
+            specularOpacity: 0.36,
+            specularSaturation: 4
+        },
+        searchField && {
+            el: searchField,
+            id: "lg-search-field",
+            bezelRatio: 0.78,
+            thickness: 88,
+            blur: 0.9,
+            scaleRatio: 0.88,
+            specularOpacity: 0.44,
+            specularSaturation: 6
+        }
+    ].filter(Boolean);
+
+    if (targets.length === 0) return;
+
+    // Exact vector Snell's law displacement profile for Apple's convex squircle:
+    // y = (1 - (1 - x)^4)^(1/4), air (n1 = 1.0) -> glass (n2 = 1.5).
+    function buildRefractionProfile(glassThickness, bezelWidth, refractiveIndex = 1.5, samples = 128) {
+        const eta = 1 / refractiveIndex;
+        const squircle = (x) => {
+            const clamped = Math.max(0, Math.min(1, x));
+            return Math.pow(Math.max(0, 1 - Math.pow(1 - clamped, 4)), 0.25);
+        };
+
+        function refract(nx, ny) {
+            const dot = ny;
+            const k = 1 - eta * eta * (1 - dot * dot);
+            if (k < 0) return null;
+            const kSqrt = Math.sqrt(k);
+            return [-(eta * dot + kSqrt) * nx, eta - (eta * dot + kSqrt) * ny];
+        }
+
+        const displacements = new Float32Array(samples);
+        let maxDisplacement = 0;
+
+        for (let i = 0; i < samples; i++) {
+            const x = i / samples;
+            const y = squircle(x);
+            const dx = x < 1 ? 0.0001 : -0.0001;
+            const derivative = (squircle(x + dx) - y) / dx;
+            const mag = Math.hypot(derivative, 1);
+            const ray = refract(-derivative / mag, -1 / mag);
+            if (ray && Math.abs(ray[1]) > 0.0001) {
+                const remainingHeight = y * bezelWidth + glassThickness;
+                const disp = ray[0] * (remainingHeight / ray[1]);
+                displacements[i] = disp;
+                if (Math.abs(disp) > maxDisplacement) maxDisplacement = Math.abs(disp);
+            }
+        }
+
+        return { displacements, maxDisplacement };
+    }
+
+    // Generate Retina-crisp rounded-rectangle displacement map + kube.io 1-2px specular rim map.
+    function createGlassMaps(cssWidth, cssHeight, cssRadius, bezelWidth, profile) {
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        const width = Math.max(8, Math.round(cssWidth * ratio));
+        const height = Math.max(8, Math.round(cssHeight * ratio));
+        const clampedRadius = Math.max(2, Math.min(cssRadius, cssWidth / 2, cssHeight / 2));
+        const effectiveBezel = Math.max(3, Math.min(bezelWidth, clampedRadius - 1));
+
+        const radiusPx = clampedRadius * ratio;
+        const bezelPx = effectiveBezel * ratio;
+        const radiusSq = radiusPx * radiusPx;
+        const radiusPlusOneSq = (radiusPx + ratio) * (radiusPx + ratio);
+        const radiusMinusBezelSq = Math.max(0, radiusPx - bezelPx) ** 2;
+        const widthBetween = width - radiusPx * 2;
+        const heightBetween = height - radiusPx * 2;
+
+        const dispCanvas = document.createElement("canvas");
+        dispCanvas.width = width;
+        dispCanvas.height = height;
+        const dispCtx = dispCanvas.getContext("2d");
+        const dispImg = dispCtx.createImageData(width, height);
+        const dispData = dispImg.data;
+        // Neutral displacement (R=128, G=128, B=0, A=255) across flat interior
+        new Uint32Array(dispData.buffer).fill(0xff008080);
+
+        const specCanvas = document.createElement("canvas");
+        specCanvas.width = width;
+        specCanvas.height = height;
+        const specCtx = specCanvas.getContext("2d");
+        const specImg = specCtx.createImageData(width, height);
+        const specData = specImg.data;
+
+        // Kube.io directional rim light (-60deg catches opposing top-left & bottom-right arcs)
+        // with an exact 1 CSS px radius profile for a razor-sharp Apple Liquid Glass edge.
+        const specAngle = -Math.PI / 3;
+        const specVx = Math.cos(specAngle);
+        const specVy = Math.sin(specAngle);
+        const rimWidthPx = 1.0 * ratio;
+        const { displacements, maxDisplacement } = profile;
+        const sampleCount = displacements.length;
+
+        for (let y = 0; y < height; y++) {
+            const isOnTop = y < radiusPx;
+            const isOnBottom = y >= height - radiusPx;
+            const dy = isOnTop ? y - radiusPx : isOnBottom ? y - radiusPx - heightBetween : 0;
+
+            for (let x = 0; x < width; x++) {
+                const isOnLeft = x < radiusPx;
+                const isOnRight = x >= width - radiusPx;
+                const dx = isOnLeft ? x - radiusPx : isOnRight ? x - radiusPx - widthBetween : 0;
+                const distSq = dx * dx + dy * dy;
+
+                if (distSq > radiusPlusOneSq || distSq < radiusMinusBezelSq) continue;
+
+                const dist = Math.sqrt(distSq);
+                if (dist < 0.0001) continue;
+
+                const idx = (y * width + x) * 4;
+                const distFromSide = radiusPx - dist;
+                const edgeOpacity = distSq < radiusSq ? 1 : Math.max(0, 1 - (dist - radiusPx) / ratio);
+                const cos = dx / dist;
+                const sinOut = dy / dist;
+
+                if (distFromSide >= 0 && maxDisplacement > 0) {
+                    const sampleIdx = Math.min(sampleCount - 1, Math.floor((distFromSide / bezelPx) * sampleCount));
+                    const normMag = displacements[sampleIdx] / maxDisplacement;
+                    dispData[idx] = Math.round(128 - cos * normMag * 127 * edgeOpacity);
+                    dispData[idx + 1] = Math.round(128 - sinOut * normMag * 127 * edgeOpacity);
+                    dispData[idx + 2] = 0;
+                    dispData[idx + 3] = 255;
+                }
+
+                // Razor-sharp 1-2 CSS px specular rim matching kube.io's Liquid Glass highlight
+                const rimArg = 1 - (1 - distFromSide / rimWidthPx) ** 2;
+                if (rimArg > 0) {
+                    const dot = Math.abs(cos * specVx + (-sinOut) * specVy);
+                    const coeff = dot * Math.sqrt(rimArg);
+                    const color = 255 * coeff;
+                    const alpha = color * coeff * edgeOpacity;
+                    specData[idx] = Math.round(color);
+                    specData[idx + 1] = Math.round(color);
+                    specData[idx + 2] = Math.round(color);
+                    specData[idx + 3] = Math.round(alpha);
+                }
+            }
+        }
+
+        dispCtx.putImageData(dispImg, 0, 0);
+        specCtx.putImageData(specImg, 0, 0);
+
+        return {
+            displacementUrl: dispCanvas.toDataURL("image/png"),
+            specularUrl: specCanvas.toDataURL("image/png")
+        };
+    }
+
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.id = "liquid-glass-defs";
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.cssText = "position:fixed;width:0;height:0;overflow:hidden;pointer-events:none;";
+    const defs = document.createElementNS(SVG_NS, "defs");
+    svg.append(defs);
+    document.body.append(svg);
+
+    function createSvgEl(tag, attrs) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [key, value] of Object.entries(attrs)) {
+            el.setAttribute(key, String(value));
+        }
+        return el;
+    }
+
+    const instances = targets.map((config) => {
+        const filter = createSvgEl("filter", {
+            id: config.id,
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+            filterUnits: "userSpaceOnUse",
+            primitiveUnits: "userSpaceOnUse",
+            "color-interpolation-filters": "sRGB"
+        });
+
+        // Kube.io SVG filter graph: blur -> displace -> saturate along specular rim -> blend white specular rim
+        const blurNode = createSvgEl("feGaussianBlur", {
+            in: "SourceGraphic",
+            stdDeviation: config.blur,
+            edgeMode: "duplicate",
+            result: "blurred_source"
+        });
+        const dispImageNode = createSvgEl("feImage", {
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+            preserveAspectRatio: "none",
+            result: "displacement_map"
+        });
+        const dispNode = createSvgEl("feDisplacementMap", {
+            in: "blurred_source",
+            in2: "displacement_map",
+            scale: 0,
+            xChannelSelector: "R",
+            yChannelSelector: "G",
+            result: "displaced"
+        });
+        const satNode = createSvgEl("feColorMatrix", {
+            in: "displaced",
+            type: "saturate",
+            values: config.specularSaturation,
+            result: "displaced_saturated"
+        });
+        const specImageNode = createSvgEl("feImage", {
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+            preserveAspectRatio: "none",
+            result: "specular_layer"
+        });
+        const specSatComposite = createSvgEl("feComposite", {
+            in: "displaced_saturated",
+            in2: "specular_layer",
+            operator: "in",
+            result: "specular_saturated"
+        });
+        const specFade = createSvgEl("feComponentTransfer", {
+            in: "specular_layer",
+            result: "specular_faded"
+        });
+        specFade.append(createSvgEl("feFuncA", {
+            type: "linear",
+            slope: config.specularOpacity
+        }));
+        const blendSat = createSvgEl("feBlend", {
+            in: "specular_saturated",
+            in2: "displaced",
+            mode: "normal",
+            result: "with_saturation"
+        });
+        const blendSpec = createSvgEl("feBlend", {
+            in: "specular_faded",
+            in2: "with_saturation",
+            mode: "normal"
+        });
+
+        filter.append(
+            blurNode,
+            dispImageNode,
+            dispNode,
+            satNode,
+            specImageNode,
+            specSatComposite,
+            specFade,
+            blendSat,
+            blendSpec
+        );
+        defs.append(filter);
+
+        return {
+            config,
+            filter,
+            dispNode,
+            dispImageNode,
+            specImageNode,
+            lastKey: ""
+        };
+    });
+
+    function disableAll() {
+        for (const inst of instances) {
+            inst.config.el.classList.remove("has-liquid-glass");
+            inst.config.el.style.removeProperty("backdrop-filter");
+            inst.config.el.style.removeProperty("-webkit-backdrop-filter");
+        }
+    }
+
+    function syncInstance(inst) {
+        if (reducedTransparencyQuery.matches) return;
+
+        const { el, id, bezelRatio, thickness, scaleRatio } = inst.config;
+        // Measure unscaled layout box so transform-based focus springs never force map rebuilds.
+        const width = Math.round(el.offsetWidth);
+        const height = Math.round(el.offsetHeight);
+        if (width < 8 || height < 8) return;
+
+        const computedRadius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+        const radius = Math.round(Math.min(computedRadius, width / 2, height / 2));
+        const bezel = Math.max(8, Math.min(radius - 1, Math.round(radius * bezelRatio)));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const key = `${width}x${height}r${radius}b${bezel}d${dpr}`;
+
+        if (key !== inst.lastKey) {
+            inst.lastKey = key;
+            const profile = buildRefractionProfile(thickness, bezel);
+            const maps = createGlassMaps(width, height, radius, bezel, profile);
+
+            inst.filter.setAttribute("width", String(width));
+            inst.filter.setAttribute("height", String(height));
+            inst.dispNode.setAttribute("scale", String(Math.round(profile.maxDisplacement * scaleRatio * 10) / 10));
+            inst.dispImageNode.setAttribute("width", String(width));
+            inst.dispImageNode.setAttribute("height", String(height));
+            inst.dispImageNode.setAttribute("href", maps.displacementUrl);
+            inst.specImageNode.setAttribute("width", String(width));
+            inst.specImageNode.setAttribute("height", String(height));
+            inst.specImageNode.setAttribute("href", maps.specularUrl);
+        }
+
+        el.classList.add("has-liquid-glass");
+        el.style.backdropFilter = `url(#${id})`;
+        el.style.webkitBackdropFilter = `url(#${id})`;
+    }
+
+    const pending = new Set();
+    let syncRaf = 0;
+    let resizeDebounce = 0;
+
+    function flushPending() {
+        syncRaf = 0;
+        for (const item of pending) syncInstance(item);
+        pending.clear();
+    }
+
+    function scheduleSync(inst, immediate = false) {
+        if (reducedTransparencyQuery.matches) return;
+        pending.add(inst);
+        if (immediate || !inst.lastKey) {
+            if (syncRaf) return;
+            syncRaf = requestAnimationFrame(flushPending);
+            return;
+        }
+        clearTimeout(resizeDebounce);
+        resizeDebounce = setTimeout(() => {
+            if (!syncRaf) syncRaf = requestAnimationFrame(flushPending);
+        }, 120);
+    }
+
+    const resizeObserver = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+            const inst = instances.find((item) => item.config.el === entry.target);
+            if (inst) scheduleSync(inst, false);
+        }
+    });
+
+    for (const inst of instances) {
+        resizeObserver.observe(inst.config.el);
+        inst.config.el.addEventListener("transitionend", (event) => {
+            if (event.target === inst.config.el && event.propertyName === "width") {
+                scheduleSync(inst, true);
+            }
+        });
+    }
+
+    function applyState() {
+        if (reducedTransparencyQuery.matches) {
+            disableAll();
+            return;
+        }
+        for (const inst of instances) scheduleSync(inst, true);
+    }
+
+    applyState();
+    (document.fonts?.ready ?? Promise.resolve()).then(applyState);
+    reducedTransparencyQuery.addEventListener?.("change", applyState);
+}
 
 /**
  * Section navigation: a disclosure menu generated from each <section>'s id and heading,
@@ -20,6 +613,18 @@ function initSectionNav() {
     const sections = Array.from(document.querySelectorAll("section[id]"));
 
     if (!toggle || !list || !currentSectionName || sections.length === 0) return;
+
+    function syncNavMetrics() {
+        const rect = toggle.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        document.documentElement.style.setProperty("--nav-right", `${Math.ceil(rect.right)}px`);
+        document.documentElement.style.setProperty("--nav-height", `${Math.round(rect.height)}px`);
+    }
+
+    const navMetricsObserver = new ResizeObserver(syncNavMetrics);
+    navMetricsObserver.observe(toggle);
+    window.addEventListener("resize", syncNavMetrics, { passive: true });
+    syncNavMetrics();
 
     function getSectionName(section) {
         const heading = section.querySelector("h2");
@@ -72,6 +677,7 @@ function initSectionNav() {
             if (!entry.isIntersecting) continue;
 
             currentSectionName.textContent = getSectionName(entry.target);
+            requestAnimationFrame(syncNavMetrics);
             for (const [section, button] of navButtons) {
                 const isCurrent = section === entry.target;
                 button.classList.toggle("active", isCurrent);
@@ -220,7 +826,7 @@ function adjustLogoBackground(logo) {
 }
 
 /**
- * Publications: abstract toggles, lazy preview media, and search over the prerendered cards.
+ * Publications: abstract toggles, lazy preview media, sticky search pill, and filtering.
  */
 function initPublications() {
     const container = document.getElementById("publications-container");
@@ -228,13 +834,89 @@ function initPublications() {
 
     initAbstractToggles(container);
     initLazyMedia(container);
+    initStickySearch();
     initPublicationSearch(container);
+}
+
+/**
+ * Coordinates the native sticky publication search pill: subtle elevation when floating over
+ * scrolled cards, compact phone placeholder, and full-width focus expansion on small phones.
+ */
+function initStickySearch() {
+    const field = document.getElementById("search-field");
+    const input = document.getElementById("publicationSearch");
+    const navList = document.getElementById("nav-list");
+    const navCurrent = document.getElementById("nav-current");
+
+    if (!field || !input) return;
+
+    const tabletQuery = window.matchMedia("(max-width: 768px)");
+    const phoneQuery = window.matchMedia("(max-width: 600px)");
+    let scrollRaf = 0;
+
+    function syncPlaceholder() {
+        const isCompactPhone = phoneQuery.matches && !document.body.classList.contains("search-mobile-expanded");
+        input.placeholder = isCompactPhone ? "Search" : "Search publications";
+    }
+
+    function setMobileExpanded(expanded) {
+        document.body.classList.toggle("search-mobile-expanded", expanded && phoneQuery.matches);
+        syncPlaceholder();
+    }
+
+    function updateStickyState() {
+        scrollRaf = 0;
+        const stickyTop = tabletQuery.matches ? 16 : 24;
+        const rect = field.getBoundingClientRect();
+        // A sticky pill sitting at its sticky threshold floats over scrolling cards.
+        const isStuck = rect.top <= stickyTop + 4 && window.scrollY > 0;
+        field.classList.toggle("is-stuck", isStuck);
+    }
+
+    function onScrollOrResize() {
+        if (scrollRaf) return;
+        scrollRaf = requestAnimationFrame(updateStickyState);
+    }
+
+    field.addEventListener("pointerdown", (event) => {
+        if (event.target === input || event.target.closest("button")) return;
+        event.preventDefault();
+        input.focus();
+    });
+
+    input.addEventListener("focus", () => {
+        if (phoneQuery.matches) {
+            if (navList?.classList.contains("show")) {
+                navList.classList.remove("show");
+                navCurrent?.classList.remove("active");
+                navCurrent?.setAttribute("aria-expanded", "false");
+            }
+            setMobileExpanded(true);
+        }
+    });
+
+    input.addEventListener("blur", () => {
+        setMobileExpanded(false);
+    });
+
+    phoneQuery.addEventListener?.("change", () => {
+        setMobileExpanded(document.activeElement === input);
+        onScrollOrResize();
+    });
+
+    tabletQuery.addEventListener?.("change", onScrollOrResize);
+    window.addEventListener("scroll", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", onScrollOrResize, { passive: true });
+
+    syncPlaceholder();
+    updateStickyState();
 }
 
 function initAbstractToggles(container) {
     // The whole card toggles its abstract, except for links and native video controls.
     container.addEventListener("click", (event) => {
         if (event.target.closest("a, video[controls]")) return;
+        if (window.getSelection()?.toString().trim()) return;
 
         const card = event.target.closest(".publication-card-custom.pointer");
         if (!card) return;
@@ -303,12 +985,16 @@ function initLazyMedia(container) {
 
 function initPublicationSearch(container) {
     const input = document.getElementById("publicationSearch");
+    const field = document.getElementById("search-field");
     const status = document.getElementById("publication-search-status");
     const emptyState = document.getElementById("publication-empty");
     const emptyTerm = document.getElementById("publication-empty-term");
     const clearButton = document.getElementById("publication-search-clear");
+    const inlineClearButton = document.getElementById("publication-search-clear-inline");
 
     if (!input) return;
+
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     // Searchable text per card: venue, title, authors, abstract, and the paper URL.
     const entries = Array.from(container.children, (item) => {
@@ -322,40 +1008,100 @@ function initPublicationSearch(container) {
         return { item, text: fields.join("\n").toLowerCase() };
     });
 
-    function filterPublications() {
-        const searchTerm = input.value.toLowerCase();
+    function filterPublications(fromUserInput = false) {
+        const rawValue = input.value;
+        const trimmed = rawValue.trim();
+        const tokens = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
         let matchCount = 0;
 
         for (const { item, text } of entries) {
-            const isMatch = text.includes(searchTerm);
+            const isMatch = tokens.every((token) => text.includes(token));
             item.hidden = !isMatch;
             if (isMatch) matchCount++;
         }
 
+        field?.classList.toggle("has-query", rawValue !== "");
+
+        if (inlineClearButton) {
+            inlineClearButton.hidden = rawValue === "";
+        }
+
         if (status) {
-            status.textContent = searchTerm ? `${matchCount} of ${entries.length} publications shown` : "";
+            status.textContent = tokens.length > 0 ? `${matchCount} of ${entries.length} publications shown` : "";
         }
 
         if (emptyState) {
             emptyState.hidden = matchCount > 0;
-            if (emptyTerm) emptyTerm.textContent = input.value.trim();
+            if (emptyTerm) emptyTerm.textContent = trimmed;
+        }
+
+        // Wait a frame so browser scroll-clamping after hiding cards has settled, then keep
+        // filtered results and the Publications header cleanly framed below the floating chrome.
+        if (fromUserInput && tokens.length > 0 && field) {
+            requestAnimationFrame(() => {
+                const publicationsSection = document.getElementById("publications");
+                const firstMatch = entries.find((entry) => !entry.item.hidden)?.item;
+                const navClearTop = window.matchMedia("(max-width: 768px)").matches ? 68 : 82;
+                const clearTop = field.getBoundingClientRect().bottom + 16;
+
+                if (!publicationsSection) return;
+                const secTop = publicationsSection.getBoundingClientRect().top;
+                const firstNearTop = !firstMatch || (firstMatch.getBoundingClientRect().top - secTop) < 160;
+                if (firstNearTop && secTop < navClearTop) {
+                    const targetY = Math.max(0, window.scrollY + secTop - navClearTop);
+                    window.scrollTo({
+                        top: targetY,
+                        behavior: reducedMotionQuery.matches ? "auto" : "smooth"
+                    });
+                } else if (firstMatch && firstMatch.getBoundingClientRect().top < clearTop) {
+                    const targetY = Math.max(0, window.scrollY + firstMatch.getBoundingClientRect().top - clearTop);
+                    window.scrollTo({
+                        top: targetY,
+                        behavior: reducedMotionQuery.matches ? "auto" : "smooth"
+                    });
+                }
+            });
         }
     }
 
+    // Prevent the inline clear tap from blurring the docked mobile input before clearing.
+    inlineClearButton?.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+    });
+
+    inlineClearButton?.addEventListener("click", () => {
+        input.value = "";
+        filterPublications(true);
+        input.focus();
+    });
+
     clearButton?.addEventListener("click", () => {
         input.value = "";
-        filterPublications();
+        filterPublications(true);
         input.focus();
+    });
+
+    input.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        if (input.value !== "") {
+            input.value = "";
+            filterPublications(true);
+        } else {
+            input.blur();
+        }
     });
 
     let debounceTimer;
     input.addEventListener("input", () => {
+        const hasValue = input.value !== "";
+        field?.classList.toggle("has-query", hasValue);
+        if (inlineClearButton) inlineClearButton.hidden = !hasValue;
         clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(filterPublications, SEARCH_DEBOUNCE_MS);
+        debounceTimer = setTimeout(() => filterPublications(true), SEARCH_DEBOUNCE_MS);
     });
 
     // Browsers can restore the field's text on reload or back navigation.
-    if (input.value) filterPublications();
+    if (input.value) filterPublications(false);
 }
 
 function initFooterYear() {

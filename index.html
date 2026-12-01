@@ -64,6 +64,9 @@
     <script type="module" src="/js/script.js"></script>
 </head>
 <body class="min-h-screen">
+    <!-- Subtle animated WebGL mesh gradient; falls back cleanly to CSS body::before. -->
+    <canvas id="bg-mesh" class="bg-mesh" aria-hidden="true"></canvas>
+
     <!-- Section navigation: the list is generated from the page sections by js/script.js. -->
     <nav id="section-nav" class="section-nav" aria-label="Page sections">
         <button type="button" id="nav-current" class="nav-current" aria-expanded="false" aria-controls="nav-list">
@@ -173,18 +176,21 @@
                 </div>
             </section>
             <!-- Publications Section -->
-            <section id="publications">
-                <h2 class="section-title">Publications</h2>
-                <div class="search-container" role="search">
-                    <label for="publicationSearch" class="sr-only">Search publications</label>
-                    <div class="search-field">
-                        <!--@icon:magnifying-glass search-icon -->
-                        <input type="text" id="publicationSearch" class="search-input" placeholder="Search publications">
-                    </div>
+            <section id="publications" class="publications-section">
+                <div class="publications-header">
+                    <h2 class="section-title">Publications</h2>
                     <!--@legend-->
+                </div>
+                <div class="publications-search-rail" role="search">
+                    <label for="publicationSearch" class="sr-only">Search publications</label>
+                    <div class="search-field" id="search-field">
+                        <!--@icon:magnifying-glass search-icon -->
+                        <input type="text" id="publicationSearch" class="search-input" placeholder="Search publications" autocomplete="off">
+                        <button type="button" id="publication-search-clear-inline" class="search-clear-btn" aria-label="Clear search" hidden><!--@icon:xmark--></button>
+                    </div>
                     <p id="publication-search-status" class="sr-only" role="status" aria-live="polite"></p>
                 </div>
-                <div class="grid gap-3" id="publications-container">
+                <div class="grid gap-3 publications-list" id="publications-container">
                     <!--@publications-->
                 </div>
                 <!-- Shown by js/script.js when a search matches nothing. -->

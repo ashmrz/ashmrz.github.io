@@ -131,7 +131,7 @@ function renderPublication(paper, index) {
  */
 export function renderPublicationLegend(papers) {
     const needsLegend = papers.some((paper) => paper.authors.includes("*") && !paper.authors_note);
-    return needsLegend ? `<p class="publication-legend">* Equal contribution, unless an entry says otherwise.</p>` : "";
+    return needsLegend ? `<p class="publication-legend">* Equal contribution.</p>` : "";
 }
 
 /** Renders the publication cards in file order (newest first). */

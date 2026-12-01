@@ -73,7 +73,10 @@ html {
 
     .nav-current,
     .nav-current::before,
+    .search-field,
+    .search-field::before,
     .search-input,
+    .search-clear-btn,
     .venue-badge,
     .venue-badge::before,
     .profile-image,
@@ -112,7 +115,7 @@ body {
     line-height: 1.65;
     margin: 0; 
     padding: 0;
-    overflow-x: hidden;
+    overflow-x: clip;
     position: relative;
 }
 
@@ -125,15 +128,34 @@ body::before {
     pointer-events: none;
 }
 
+.bg-mesh {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+}
+
+.bg-mesh.is-ready {
+    opacity: 1;
+}
+
 ::selection {
     background: var(--accent-soft);
     color: var(--text-primary);
 }
 
+:focus:not(:focus-visible) {
+    outline: none;
+}
+
 a:focus-visible,
 button:focus-visible {
-    outline: 3px solid var(--focus-ring);
-    outline-offset: 3px;
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
 }
 
 /* Inline SVG icons (scripts/icons.mjs): sized by the surrounding font size, colored by the text color */
@@ -146,17 +168,18 @@ button:focus-visible {
 /* Section Navigation */
 .section-nav {
     position: fixed;
-    top: 1.5rem;
+    top: calc(1.5rem + env(safe-area-inset-top, 0px));
     left: 1.5rem;
     z-index: 1000;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .nav-current {
     background: var(--nav-bg);
-    border: none;
+    border: 1px solid var(--control-border);
     color: var(--text-primary);
     padding: 0.6rem 1.2rem;
     border-radius: 100px;
@@ -172,6 +195,7 @@ button:focus-visible {
     user-select: none;
     position: relative;
     isolation: isolate;
+    overflow: hidden;
 }
 
 .nav-current:hover {
@@ -291,6 +315,7 @@ button:focus-visible {
 
 .nav-current::before,
 .nav-list::before,
+.search-field::before,
 .venue-badge::before,
 .social-link::before,
 .project-link::before,
@@ -323,10 +348,73 @@ button:focus-visible {
 }
 
 .nav-current:hover::before,
+.search-field:hover::before,
+.search-field:focus-within::before,
 .social-link:hover::before,
 .project-link:hover::before,
 .timeline-control:hover::before {
     opacity: var(--specular-hover-opacity);
+}
+
+/* Chromium progressive enhancement: kube.io SVG Snell's-law refraction + hairline specular rim.
+ * Suppress the CSS ::before rim and thick borders so the SVG specular highlight renders cleanly. */
+.nav-current.has-liquid-glass::before,
+.nav-list.has-liquid-glass::before,
+.search-field.has-liquid-glass::before {
+    display: none;
+}
+
+.nav-current.has-liquid-glass {
+    background: rgba(255, 255, 255, 0.26);
+    border-color: transparent;
+    box-shadow:
+        0 0 0 0.5px rgba(15, 23, 42, 0.06),
+        0 4px 20px rgba(15, 23, 42, 0.13);
+}
+
+.nav-current.has-liquid-glass:hover {
+    background: rgba(255, 255, 255, 0.36);
+    box-shadow:
+        0 0 0 0.5px rgba(15, 23, 42, 0.08),
+        0 8px 26px rgba(15, 23, 42, 0.16);
+}
+
+.nav-list.has-liquid-glass {
+    background: rgba(255, 255, 255, 0.56);
+    border-color: transparent;
+    box-shadow:
+        0 0 0 0.5px rgba(15, 23, 42, 0.06),
+        0 14px 40px rgba(15, 23, 42, 0.15);
+}
+
+.search-field.has-liquid-glass {
+    background: rgba(255, 255, 255, 0.24);
+    border-color: transparent;
+    box-shadow:
+        0 0 0 0.5px rgba(15, 23, 42, 0.06),
+        0 4px 18px rgba(15, 23, 42, 0.11);
+}
+
+.search-field.has-liquid-glass:hover {
+    background: rgba(255, 255, 255, 0.34);
+    box-shadow:
+        0 0 0 0.5px rgba(15, 23, 42, 0.07),
+        0 6px 22px rgba(15, 23, 42, 0.14);
+}
+
+.search-field.has-liquid-glass.is-stuck {
+    background: rgba(255, 255, 255, 0.3);
+    box-shadow:
+        0 0 0 0.5px rgba(15, 23, 42, 0.07),
+        0 6px 24px rgba(15, 23, 42, 0.15);
+}
+
+.search-field.has-liquid-glass:focus-within {
+    background: rgba(255, 255, 255, 0.44);
+    border-color: transparent;
+    box-shadow:
+        0 0 0 0.5px rgba(15, 23, 42, 0.08),
+        0 10px 30px rgba(15, 23, 42, 0.18);
 }
 
 .publication-card-custom:hover::after,
@@ -523,8 +611,19 @@ a:not(.social-link):not(.project-link):hover {
     .social-link { width: 40px; height: 40px; }
     
     .section-nav {
-        top: 1rem;
+        top: calc(1rem + env(safe-area-inset-top, 0px));
         left: 1rem;
+    }
+
+    .nav-current {
+        padding: 0.52rem 0.95rem;
+        font-size: 0.875rem;
+    }
+
+    body.search-mobile-expanded .section-nav {
+        opacity: 0;
+        transform: translateX(-8px) scale(0.96);
+        pointer-events: none;
     }
 }
 
@@ -549,60 +648,228 @@ footer p {
     opacity: 1 !important;
 }
 
-.search-container { 
-    margin-bottom: 1.5rem; 
+/* Publications section: compact sticky search pill aligned with the heading on row 1,
+ * gliding cleanly at the top as you scroll through the full list with zero size jump. */
+.publications-section {
+    --search-col-width: min(360px, calc(100vw - var(--nav-right, 180px) - 3.75rem));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--search-col-width);
+    grid-template-rows: auto 1fr;
+    column-gap: 1rem;
+    align-items: start;
+}
+
+.publications-header {
+    grid-column: 1;
+    grid-row: 1;
+    margin-bottom: var(--space-heading-content);
+    transition: opacity 0.22s ease;
+}
+
+.publications-header .section-title {
+    margin-bottom: 0;
+}
+
+.publications-search-rail {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-self: stretch;
+    justify-self: end;
+    width: 100%;
+    z-index: 20;
+    pointer-events: none;
+}
+
+.publications-list,
+.publication-empty {
+    grid-column: 1 / -1;
+    grid-row: 2;
 }
 
 .search-field {
-    position: relative;
+    --search-rest-scale: 0.87;
+    position: sticky;
+    top: calc(1.5rem - 3.5px + env(safe-area-inset-top, 0px));
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: 100%;
+    height: calc(var(--nav-height, 46px) / var(--search-rest-scale));
+    padding: 0 0.6rem 0 1.15rem;
+    border-radius: 999px;
+    border: 1px solid var(--control-border);
+    background: var(--nav-bg);
+    -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
+    box-shadow: inset 0 1px 0 var(--surface-highlight), 0 6px 20px var(--shadow-sm);
+    transform-origin: right center;
+    transform: scale(var(--search-rest-scale));
+    transition:
+        transform 0.38s cubic-bezier(0.22, 1.34, 0.36, 1),
+        background-color 0.22s ease,
+        box-shadow 0.24s ease,
+        border-color 0.22s ease;
+    isolation: isolate;
+    overflow: hidden;
+    cursor: text;
+}
+
+.search-field:hover {
+    transform: scale(0.9);
+    background: var(--hover-bg);
+    box-shadow: inset 0 1px 0 var(--surface-highlight), 0 10px 26px var(--shadow-md);
+}
+
+.search-field.is-stuck {
+    box-shadow: inset 0 1px 0 var(--surface-highlight), 0 12px 30px var(--shadow-md), 0 2px 8px var(--shadow-sm);
+}
+
+/* Selection emphasized by kube.io-style spring expansion and surface lift rather than a focus ring. */
+.search-field:focus-within {
+    transform: scale(1);
+    background: var(--input-focus-bg);
+    box-shadow: inset 0 1px 0 var(--surface-highlight), 0 14px 36px var(--shadow-lg), 0 2px 10px var(--shadow-sm);
+}
+
+.search-field:focus-within:active {
+    transform: scale(0.985);
 }
 
 .search-icon {
-    position: absolute;
-    top: 50%;
-    left: 1.5rem;
-    z-index: 1;
+    flex: none;
     color: var(--text-tertiary);
-    font-size: 0.95rem;
+    font-size: 0.96rem;
     line-height: 1;
     pointer-events: none;
-    transform: translateY(-50%);
     transition: color 0.2s ease;
 }
 
 .search-field:focus-within .search-icon {
-    color: var(--accent);
+    color: var(--text-primary);
 }
 
 .search-input {
-    width: 100%; 
-    padding: 1.1rem 1.75rem 1.1rem 3.35rem;
-    border-radius: 999px;
-    border: 1px solid var(--input-border);
-    background: var(--input-bg);
-    color: var(--text-primary); 
-    font-size: 1rem;
-    -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
-    backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
-    transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-    box-shadow: inset 1px 1px 0 var(--specular-inset), inset -1px -1px 0 var(--specular-shade), 0 4px 14px var(--shadow-sm);
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    padding: 0.45rem 0.2rem 0.45rem 0;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 1.04rem;
+    line-height: 1.3;
+    text-overflow: ellipsis;
 }
 
-.search-input:focus {
+.search-input:focus,
+.search-input:focus-visible {
     outline: none;
-    border-color: var(--input-focus-border);
-    background: var(--input-focus-bg);
-    box-shadow: 0 0 0 4px var(--focus-ring), inset 1px 1px 0 var(--specular-inset), inset -1px -1px 0 var(--specular-shade), 0 10px 28px var(--shadow-md);
 }
 
-.search-input::placeholder { 
-    color: var(--text-tertiary); 
+.search-input::placeholder {
+    color: rgba(29, 29, 31, 0.56);
 }
 
-/* Footnote for marks in author lists: one legend under the search field, plus per-paper notes. */
+.search-clear-btn {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--text-tertiary);
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.search-clear-btn[hidden] {
+    display: none;
+}
+
+.search-clear-btn:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+@media (max-width: 768px) {
+    .publications-section {
+        --search-col-width: min(320px, calc(100vw - var(--nav-right, 158px) - 2.5rem));
+    }
+
+    .search-field {
+        --search-rest-scale: 0.88;
+        top: calc(1rem - 3px + env(safe-area-inset-top, 0px));
+        height: calc(var(--nav-height, 42px) / var(--search-rest-scale));
+        padding: 0 0.5rem 0 0.95rem;
+    }
+
+    /* Keep 16px input text on phones so iOS Safari never auto-zooms on focus. */
+    .search-input {
+        font-size: 1rem;
+    }
+}
+
+@media (max-width: 600px) {
+    .publications-section {
+        --search-col-width: clamp(114px, calc(100vw - 14.5rem), 210px);
+        column-gap: 0.75rem;
+    }
+
+    .search-field {
+        --search-rest-scale: 1;
+        top: calc(1rem + env(safe-area-inset-top, 0px));
+        height: var(--nav-height, 42px);
+        padding: 0 0.4rem 0 0.78rem;
+        gap: 0.38rem;
+        transform: none;
+        transition:
+            width 0.28s cubic-bezier(0.22, 1.15, 0.36, 1),
+            margin-left 0.28s cubic-bezier(0.22, 1.15, 0.36, 1),
+            background-color 0.22s ease,
+            box-shadow 0.24s ease;
+    }
+
+    .search-field:hover,
+    .search-field:focus-within,
+    .search-field:focus-within:active {
+        transform: none;
+    }
+
+    /* In the compact phone pill, hide the icon when unfocused with an active query so the term + clear button fit cleanly. */
+    body:not(.search-mobile-expanded) .search-field.has-query .search-icon {
+        display: none;
+    }
+
+    body.search-mobile-expanded .publications-header {
+        opacity: 0.14;
+    }
+
+    body.search-mobile-expanded .search-field {
+        width: calc(100vw - 2rem);
+        margin-left: calc(var(--search-col-width) - (100vw - 2rem));
+        padding: 0 0.45rem 0 0.95rem;
+    }
+}
+
+@media (max-width: 355px) {
+    .publications-header .section-title {
+        font-size: 1.55rem;
+    }
+
+    .publications-section {
+        --search-col-width: clamp(106px, calc(100vw - 12.25rem), 140px);
+    }
+}
+
+/* Footnote for marks in author lists: quiet legend under the section title, plus per-paper notes. */
 .publication-legend {
-    margin-top: 0.75rem;
-    padding-left: 0.25rem;
+    margin: 0.3rem 0 0;
+    padding-left: 0.1rem;
     color: var(--text-tertiary);
     font-size: 0.8rem;
     line-height: 1.5;
@@ -733,39 +1000,18 @@ footer p {
 }
 
 .timeline-shell {
+    --timeline-bleed-top: 16px;
+    --timeline-bleed-bottom: 44px;
+    --timeline-bleed-inline: 18px;
     position: relative;
+    margin:
+        calc(-1 * var(--timeline-bleed-top))
+        calc(-1 * var(--timeline-bleed-inline))
+        calc(-1 * var(--timeline-bleed-bottom));
 }
 
 .timeline-shell.is-loading {
     visibility: hidden;
-}
-
-.timeline-shell::before,
-.timeline-shell::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    z-index: 3;
-    width: 3rem;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
-}
-
-.timeline-shell::before {
-    left: 0;
-    background: linear-gradient(to right, var(--bg-gradient-end), transparent);
-}
-
-.timeline-shell::after {
-    right: 0;
-    background: linear-gradient(to left, var(--bg-gradient-end), transparent);
-}
-
-.timeline-shell.can-scroll-left::before,
-.timeline-shell.can-scroll-right::after {
-    opacity: 0.76;
 }
 
 .timeline-container {
@@ -775,10 +1021,38 @@ footer p {
     overflow-x: auto; 
     padding: 0;
     overscroll-behavior-x: contain;
-    scroll-padding-inline: 1.5rem;
+    scroll-padding-inline: var(--timeline-bleed-inline);
     scroll-snap-type: x proximity;
     scrollbar-width: thin; 
     scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+/* Soft edge fades via alpha mask so scrolling cards and hover shadows blend cleanly into the dynamic background. */
+.timeline-shell.can-scroll-left .timeline-container {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 calc(2.75rem + var(--timeline-bleed-inline)), #000 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 calc(2.75rem + var(--timeline-bleed-inline)), #000 100%);
+}
+
+.timeline-shell.can-scroll-right .timeline-container {
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 2.75rem - var(--timeline-bleed-inline)), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 2.75rem - var(--timeline-bleed-inline)), transparent 100%);
+}
+
+.timeline-shell.can-scroll-left.can-scroll-right .timeline-container {
+    -webkit-mask-image: linear-gradient(
+        to right,
+        transparent 0,
+        #000 calc(2.75rem + var(--timeline-bleed-inline)),
+        #000 calc(100% - 2.75rem - var(--timeline-bleed-inline)),
+        transparent 100%
+    );
+    mask-image: linear-gradient(
+        to right,
+        transparent 0,
+        #000 calc(2.75rem + var(--timeline-bleed-inline)),
+        #000 calc(100% - 2.75rem - var(--timeline-bleed-inline)),
+        transparent 100%
+    );
 }
 
 .timeline-shell.is-positioning .timeline-container {
@@ -840,8 +1114,12 @@ footer p {
     box-shadow: inset 0 1px 0 var(--surface-highlight), 0 4px 12px var(--shadow-sm);
 }
 
-/* Slightly smaller beside the smaller phone heading. */
+/* Slightly smaller beside the smaller phone heading; keep bleed inside mobile container gutters. */
 @media (max-width: 768px) {
+    .timeline-shell {
+        --timeline-bleed-inline: 14px;
+    }
+
     .timeline-control {
         width: 36px;
         height: 36px;
@@ -849,8 +1127,8 @@ footer p {
 }
 
 .timeline-container:focus-visible {
-    outline: 3px solid var(--focus-ring);
-    outline-offset: 3px;
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -4px;
     border-radius: 20px;
 }
 
@@ -875,8 +1153,8 @@ footer p {
 .timeline { 
     display: flex; 
     gap: 1.5rem; 
-    width: fit-content; 
-    padding: 0;
+    width: max-content; 
+    padding: var(--timeline-bleed-top) var(--timeline-bleed-inline) var(--timeline-bleed-bottom);
 }
 
 .timeline-item {
@@ -887,8 +1165,8 @@ footer p {
      * peek in under the edge fade. Wider strips are unaffected. The plain min-width above
      * is the fallback for browsers without container query units.
      */
-    min-width: min(340px, calc(100cqi - 3rem));
-    max-width: calc(100cqi - 3rem);
+    min-width: min(340px, calc(100cqi - 3rem - 2 * var(--timeline-bleed-inline)));
+    max-width: calc(100cqi - 3rem - 2 * var(--timeline-bleed-inline));
     flex: none; 
     position: relative;
     display: flex;
@@ -1228,7 +1506,8 @@ img, video {
 
     .venue-badge,
     .social-link,
-    .search-input,
+    .search-field,
+    .search-field.is-stuck,
     .project-link,
     .timeline-control,
     .info-box {
@@ -1242,7 +1521,7 @@ img, video {
     .timeline-item,
     .venue-badge,
     .social-link,
-    .search-input,
+    .search-field,
     .project-link,
     .timeline-control,
     .info-box,
