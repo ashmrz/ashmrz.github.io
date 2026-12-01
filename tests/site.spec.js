@@ -102,9 +102,13 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await page.keyboard.press("/");
         await expect(searchInput).toBeFocused();
 
-        // Intentional typo ("gausian") should still match Gaussian papers via MiniSearch fuzzy matching.
+        // Intentional typo ("gausian") should still match Gaussian papers via MiniSearch fuzzy matching,
+        // and pressing Enter should filter immediately without assigning view-transition-name to glass bars.
         await searchInput.fill("gausian");
+        await searchInput.press("Enter");
         await expect(page).toHaveURL(/\?q=gausian$/);
+        const searchVtName = await page.locator("#search-field").evaluate((el) => el.style.viewTransitionName);
+        expect(searchVtName).toBe("");
 
         const visibleCards = page.locator("#publications-container > div:not([hidden])");
         await expect.poll(() => visibleCards.count()).toBeGreaterThan(0);
@@ -202,7 +206,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await expect(dialog).not.toHaveAttribute("open", "");
     });
 
-    test("mobile search pill expands smoothly across the header on focus", async ({ page, viewport }) => {
+    test("mobile search pill expands smoothly on focus and blurs when keyboard closes or Enter is pressed", async ({ page, viewport }) => {
         test.skip(!viewport || viewport.width > 600, "Mobile-only layout test");
 
         await page.goto("/");
@@ -216,7 +220,23 @@ test.describe("Website smoke, layout, and interaction checks", () => {
             return box ? box.width : 0;
         }).toBeGreaterThan(viewport.width - 48);
 
-        await searchInput.blur();
+        // Pressing Enter on a phone submits the search and blurs focus out of the search bar.
+        await searchInput.fill("cvpr");
+        await searchInput.press("Enter");
+        await expect(searchInput).not.toBeFocused();
+        await expect(page.locator("body")).not.toHaveClass(/search-mobile-expanded/);
+
+        // Re-focus and simulate a mobile virtual keyboard opening (height shrink) then closing (height restore).
+        await searchInput.click();
+        await expect(searchInput).toBeFocused();
+        await expect(page.locator("body")).toHaveClass(/search-mobile-expanded/);
+
+        await page.setViewportSize({ width: viewport.width, height: viewport.height - 300 });
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await expect(searchInput).toBeFocused();
+
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await expect(searchInput).not.toBeFocused();
         await expect(page.locator("body")).not.toHaveClass(/search-mobile-expanded/);
     });
 

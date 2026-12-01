@@ -970,7 +970,7 @@ function adjustLogoBackground(logo) {
 
 /**
  * Publications: abstract toggles, lazy AV1/H.264 preview media, full-resolution lightbox,
- * sticky search pill, and fuzzy ranked filtering with View Transitions and URL query sync.
+ * sticky search pill, and fuzzy ranked filtering with FLIP card animations and URL query sync.
  */
 function initPublications() {
     const container = document.getElementById("publications-container");
@@ -1014,7 +1014,17 @@ function initStickySearch() {
 
     const tabletQuery = window.matchMedia("(max-width: 768px)");
     const phoneQuery = window.matchMedia("(max-width: 600px)");
+    const touchDeviceQuery = window.matchMedia("(max-width: 600px), (pointer: coarse)");
     let scrollRaf = 0;
+
+    // Track visualViewport height to detect when a mobile soft keyboard closes without blurring the input.
+    const visualViewport = window.visualViewport;
+    let idleViewportWidth = visualViewport ? visualViewport.width : window.innerWidth;
+    let idleViewportHeight = visualViewport ? visualViewport.height : window.innerHeight;
+    let focusBaselineHeight = idleViewportHeight;
+    let focusBaselineWidth = idleViewportWidth;
+    let minHeightWhileFocused = idleViewportHeight;
+    let keyboardWasOpen = false;
 
     function syncPlaceholder() {
         const isCompactPhone = phoneQuery.matches && !document.body.classList.contains("search-mobile-expanded");
@@ -1040,6 +1050,48 @@ function initStickySearch() {
         scrollRaf = requestAnimationFrame(updateStickyState);
     }
 
+    function onViewportHeightChange() {
+        const width = visualViewport ? visualViewport.width : window.innerWidth;
+        const height = visualViewport ? visualViewport.height : window.innerHeight;
+
+        if (document.activeElement !== input) {
+            if (Math.abs(width - idleViewportWidth) > 20) {
+                idleViewportWidth = width;
+                idleViewportHeight = height;
+            } else {
+                idleViewportHeight = Math.max(idleViewportHeight, height);
+            }
+            return;
+        }
+
+        if (!touchDeviceQuery.matches) return;
+
+        // Reset baseline on device orientation change instead of mistaking it for keyboard dismissal.
+        if (Math.abs(width - focusBaselineWidth) > 20) {
+            focusBaselineWidth = width;
+            focusBaselineHeight = height;
+            minHeightWhileFocused = height;
+            keyboardWasOpen = false;
+            return;
+        }
+
+        if (height < minHeightWhileFocused) {
+            minHeightWhileFocused = height;
+        }
+
+        // A soft keyboard closing restores >= 140px of visual viewport height (far larger than
+        // browser toolbars or suggestion strips), even if Safari's address bar remains expanded.
+        if (keyboardWasOpen && height - minHeightWhileFocused >= 140) {
+            keyboardWasOpen = false;
+            input.blur();
+            return;
+        }
+
+        if (focusBaselineHeight - height >= 140) {
+            keyboardWasOpen = true;
+        }
+    }
+
     field.addEventListener("pointerdown", (event) => {
         if (event.target === input || event.target.closest("button")) return;
         event.preventDefault();
@@ -1047,6 +1099,14 @@ function initStickySearch() {
     });
 
     input.addEventListener("focus", () => {
+        const width = visualViewport ? visualViewport.width : window.innerWidth;
+        const height = visualViewport ? visualViewport.height : window.innerHeight;
+        focusBaselineWidth = width;
+        focusBaselineHeight = Math.abs(width - idleViewportWidth) <= 20
+            ? Math.max(height, idleViewportHeight)
+            : height;
+        minHeightWhileFocused = height;
+        keyboardWasOpen = focusBaselineHeight - height >= 140;
         if (phoneQuery.matches) {
             if (navList?.classList.contains("show")) {
                 navList.classList.remove("show");
@@ -1058,8 +1118,11 @@ function initStickySearch() {
     });
 
     input.addEventListener("blur", () => {
+        keyboardWasOpen = false;
         setMobileExpanded(false);
     });
+
+    visualViewport?.addEventListener("resize", onViewportHeightChange);
 
     phoneQuery.addEventListener?.("change", () => {
         setMobileExpanded(document.activeElement === input);
@@ -1068,7 +1131,10 @@ function initStickySearch() {
 
     tabletQuery.addEventListener?.("change", onScrollOrResize);
     window.addEventListener("scroll", onScrollOrResize, { passive: true });
-    window.addEventListener("resize", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", () => {
+        onScrollOrResize();
+        onViewportHeightChange();
+    }, { passive: true });
 
     syncPlaceholder();
     updateStickyState();
@@ -1312,7 +1378,6 @@ function initLazyMedia(container) {
 function initPublicationSearch(container) {
     const input = document.getElementById("publicationSearch");
     const field = document.getElementById("search-field");
-    const sectionNav = document.getElementById("section-nav");
     const status = document.getElementById("publication-search-status");
     const emptyState = document.getElementById("publication-empty");
     const emptyTerm = document.getElementById("publication-empty-term");
@@ -1358,15 +1423,68 @@ function initPublicationSearch(container) {
     });
     searchIndex.addAll(entries);
 
-    let activeTransition = null;
+    const activeCardAnimations = new Set();
+    let debounceTimer;
     let lastVisibleSignature = entries.map((entry) => entry.id).join(",");
 
-    function clearViewTransitionNames() {
-        for (const entry of entries) {
-            entry.item.style.removeProperty("view-transition-name");
+    function cancelCardAnimations() {
+        for (const animation of activeCardAnimations) {
+            animation.cancel();
         }
-        sectionNav?.style.removeProperty("view-transition-name");
-        field?.style.removeProperty("view-transition-name");
+        activeCardAnimations.clear();
+    }
+
+    // Card-level FLIP animation via Web Animations API: glides matching cards smoothly into place
+    // inside their normal stacking context so the Liquid Glass search/nav pills stay crisp, live,
+    // and strictly above the cards with zero View Transition snapshot artifacts.
+    function animateFilterFlip(matchedIds, rawValue, trimmed) {
+        cancelCardAnimations();
+
+        const beforeTop = new Map();
+        for (const entry of entries) {
+            if (!entry.item.hidden) {
+                beforeTop.set(entry.id, entry.item.getBoundingClientRect().top);
+            }
+        }
+
+        applyFilterDom(matchedIds, rawValue, trimmed);
+
+        if (typeof Element.prototype.animate !== "function") return;
+
+        for (const id of matchedIds) {
+            const entry = entryById.get(id);
+            if (!entry || entry.item.hidden) continue;
+
+            const oldTop = beforeTop.get(id);
+            const newTop = entry.item.getBoundingClientRect().top;
+            let animation = null;
+
+            if (oldTop === undefined) {
+                animation = entry.item.animate(
+                    [
+                        { opacity: 0, transform: "translateY(10px)" },
+                        { opacity: 1, transform: "translateY(0)" }
+                    ],
+                    { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+                );
+            } else {
+                const deltaY = oldTop - newTop;
+                if (Math.abs(deltaY) > 1 && Math.abs(deltaY) < window.innerHeight * 2) {
+                    animation = entry.item.animate(
+                        [
+                            { transform: `translateY(${deltaY}px)` },
+                            { transform: "translateY(0)" }
+                        ],
+                        { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+                    );
+                }
+            }
+
+            if (animation) {
+                activeCardAnimations.add(animation);
+                animation.finished.finally(() => activeCardAnimations.delete(animation)).catch(() => {});
+            }
+        }
     }
 
     function syncQueryParam(trimmed) {
@@ -1495,44 +1613,10 @@ function initPublicationSearch(container) {
             syncQueryParam(trimmed);
         }
 
-        const useViewTransition =
-            fromUserInput &&
-            listChanged &&
-            typeof document.startViewTransition === "function" &&
-            !reducedMotionQuery.matches;
-
-        if (useViewTransition) {
-            if (activeTransition) {
-                try {
-                    activeTransition.skipTransition();
-                } catch {
-                    // Ignore already-finished transitions.
-                }
-            }
-            clearViewTransitionNames();
-
-            // Assign view-transition-name only to involved cards during the transition so scrolling
-            // at rest incurs zero persistent compositor layer overhead.
-            const nextSet = new Set(matchedIds);
-            for (const entry of entries) {
-                if (!entry.item.hidden || nextSet.has(entry.id)) {
-                    entry.item.style.viewTransitionName = `pub-card-${entry.id}`;
-                }
-            }
-            if (sectionNav) sectionNav.style.viewTransitionName = "site-nav";
-            if (field) field.style.viewTransitionName = "pub-search";
-
-            const transition = document.startViewTransition(() => {
-                applyFilterDom(matchedIds, rawValue, trimmed);
-            });
-            activeTransition = transition;
-
-            transition.finished.finally(() => {
-                if (activeTransition !== transition) return;
-                activeTransition = null;
-                clearViewTransitionNames();
-            });
+        if (fromUserInput && listChanged && !reducedMotionQuery.matches) {
+            animateFilterFlip(matchedIds, rawValue, trimmed);
         } else {
+            cancelCardAnimations();
             applyFilterDom(matchedIds, rawValue, trimmed);
         }
 
@@ -1547,19 +1631,31 @@ function initPublicationSearch(container) {
     });
 
     inlineClearButton?.addEventListener("click", () => {
+        clearTimeout(debounceTimer);
         input.value = "";
         filterPublications(true);
         input.focus();
     });
 
     clearButton?.addEventListener("click", () => {
+        clearTimeout(debounceTimer);
         input.value = "";
         filterPublications(true);
         input.focus();
     });
 
     input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            clearTimeout(debounceTimer);
+            filterPublications(true);
+            if (window.matchMedia("(max-width: 600px), (pointer: coarse)").matches) {
+                input.blur();
+            }
+            return;
+        }
         if (event.key !== "Escape") return;
+        clearTimeout(debounceTimer);
         if (input.value !== "") {
             input.value = "";
             filterPublications(true);
@@ -1583,7 +1679,6 @@ function initPublicationSearch(container) {
         input.focus({ preventScroll: true });
     });
 
-    let debounceTimer;
     input.addEventListener("input", () => {
         const hasValue = input.value !== "";
         field?.classList.toggle("has-query", hasValue);

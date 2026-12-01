@@ -1809,28 +1809,9 @@ img, video {
     }
 }
 
-/* Smooth View Transitions when filtering and ranking publications */
-::view-transition-group(*) {
-    animation-duration: 0.28s;
-    animation-timing-function: var(--ease-out);
-}
-
-::view-transition-group(site-nav),
-::view-transition-group(pub-search) {
-    z-index: 20;
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-    animation-duration: 0.2s;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    ::view-transition-group(*),
-    ::view-transition-old(*),
-    ::view-transition-new(*) {
-        animation-duration: 0.01ms !important;
-    }
+/* Clean layout boundary for publication list FLIP filtering animations */
+#publications-container {
+    contain: layout;
 }
 
 .publication-layout {
