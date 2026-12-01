@@ -198,6 +198,15 @@ function initBackgroundMesh() {
         rafId = requestAnimationFrame(tick);
     }
 
+    canvas.addEventListener("webglcontextlost", (event) => {
+        event.preventDefault();
+        if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+        }
+        canvas.classList.remove("is-ready");
+    });
+
     window.addEventListener("resize", () => {
         resize();
         drawFrame();
@@ -248,7 +257,7 @@ function initLiquidGlass() {
             id: "lg-search-field",
             bezelRatio: 0.78,
             thickness: 88,
-            blur: 0.9,
+            blur: 1.8,
             scaleRatio: 0.88,
             specularOpacity: 0.44,
             specularSaturation: 6
@@ -295,37 +304,24 @@ function initLiquidGlass() {
         return { displacements, maxDisplacement };
     }
 
-    // Generate Retina-crisp rounded-rectangle displacement map + kube.io 1-2px specular rim map.
-    function createGlassMaps(cssWidth, cssHeight, cssRadius, bezelWidth, profile) {
+    // Generate Retina-crisp 3-slice rounded-rectangle displacement + specular maps (left cap,
+    // 1px horizontally repeatable middle strip, right cap). Because a rounded rect's center band
+    // is translationally invariant along X, any width W >= 2R composes identically at 60/120fps
+    // by updating SVG feImage coordinates alone — with zero canvas work during width morphs.
+    function createGlassSlices(cssHeight, cssRadius, bezelWidth, profile) {
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
-        const width = Math.max(8, Math.round(cssWidth * ratio));
         const height = Math.max(8, Math.round(cssHeight * ratio));
-        const clampedRadius = Math.max(2, Math.min(cssRadius, cssWidth / 2, cssHeight / 2));
+        const clampedRadius = Math.max(2, Math.min(cssRadius, cssHeight / 2));
         const effectiveBezel = Math.max(3, Math.min(bezelWidth, clampedRadius - 1));
 
+        const capCssWidth = Math.max(2, Math.ceil(clampedRadius));
+        const capWidth = Math.max(2, Math.round(capCssWidth * ratio));
         const radiusPx = clampedRadius * ratio;
         const bezelPx = effectiveBezel * ratio;
         const radiusSq = radiusPx * radiusPx;
         const radiusPlusOneSq = (radiusPx + ratio) * (radiusPx + ratio);
         const radiusMinusBezelSq = Math.max(0, radiusPx - bezelPx) ** 2;
-        const widthBetween = width - radiusPx * 2;
         const heightBetween = height - radiusPx * 2;
-
-        const dispCanvas = document.createElement("canvas");
-        dispCanvas.width = width;
-        dispCanvas.height = height;
-        const dispCtx = dispCanvas.getContext("2d");
-        const dispImg = dispCtx.createImageData(width, height);
-        const dispData = dispImg.data;
-        // Neutral displacement (R=128, G=128, B=0, A=255) across flat interior
-        new Uint32Array(dispData.buffer).fill(0xff008080);
-
-        const specCanvas = document.createElement("canvas");
-        specCanvas.width = width;
-        specCanvas.height = height;
-        const specCtx = specCanvas.getContext("2d");
-        const specImg = specCtx.createImageData(width, height);
-        const specData = specImg.data;
 
         // Kube.io directional rim light (-60deg catches opposing top-left & bottom-right arcs)
         // with an exact 1 CSS px radius profile for a razor-sharp Apple Liquid Glass edge.
@@ -336,58 +332,88 @@ function initLiquidGlass() {
         const { displacements, maxDisplacement } = profile;
         const sampleCount = displacements.length;
 
-        for (let y = 0; y < height; y++) {
-            const isOnTop = y < radiusPx;
-            const isOnBottom = y >= height - radiusPx;
-            const dy = isOnTop ? y - radiusPx : isOnBottom ? y - radiusPx - heightBetween : 0;
+        function renderSlice(sliceWidth, dxForX) {
+            const dispCanvas = document.createElement("canvas");
+            dispCanvas.width = sliceWidth;
+            dispCanvas.height = height;
+            const dispCtx = dispCanvas.getContext("2d");
+            const dispImg = dispCtx.createImageData(sliceWidth, height);
+            const dispData = dispImg.data;
+            // Neutral displacement (R=128, G=128, B=0, A=255) across flat interior
+            new Uint32Array(dispData.buffer).fill(0xff008080);
 
-            for (let x = 0; x < width; x++) {
-                const isOnLeft = x < radiusPx;
-                const isOnRight = x >= width - radiusPx;
-                const dx = isOnLeft ? x - radiusPx : isOnRight ? x - radiusPx - widthBetween : 0;
-                const distSq = dx * dx + dy * dy;
+            const specCanvas = document.createElement("canvas");
+            specCanvas.width = sliceWidth;
+            specCanvas.height = height;
+            const specCtx = specCanvas.getContext("2d");
+            const specImg = specCtx.createImageData(sliceWidth, height);
+            const specData = specImg.data;
 
-                if (distSq > radiusPlusOneSq || distSq < radiusMinusBezelSq) continue;
+            for (let y = 0; y < height; y++) {
+                const isOnTop = y < radiusPx;
+                const isOnBottom = y >= height - radiusPx;
+                const dy = isOnTop ? y - radiusPx : isOnBottom ? y - radiusPx - heightBetween : 0;
 
-                const dist = Math.sqrt(distSq);
-                if (dist < 0.0001) continue;
+                for (let x = 0; x < sliceWidth; x++) {
+                    const dx = dxForX(x);
+                    const distSq = dx * dx + dy * dy;
 
-                const idx = (y * width + x) * 4;
-                const distFromSide = radiusPx - dist;
-                const edgeOpacity = distSq < radiusSq ? 1 : Math.max(0, 1 - (dist - radiusPx) / ratio);
-                const cos = dx / dist;
-                const sinOut = dy / dist;
+                    if (distSq > radiusPlusOneSq || distSq < radiusMinusBezelSq) continue;
 
-                if (distFromSide >= 0 && maxDisplacement > 0) {
-                    const sampleIdx = Math.min(sampleCount - 1, Math.floor((distFromSide / bezelPx) * sampleCount));
-                    const normMag = displacements[sampleIdx] / maxDisplacement;
-                    dispData[idx] = Math.round(128 - cos * normMag * 127 * edgeOpacity);
-                    dispData[idx + 1] = Math.round(128 - sinOut * normMag * 127 * edgeOpacity);
-                    dispData[idx + 2] = 0;
-                    dispData[idx + 3] = 255;
-                }
+                    const dist = Math.sqrt(distSq);
+                    if (dist < 0.0001) continue;
 
-                // Razor-sharp 1-2 CSS px specular rim matching kube.io's Liquid Glass highlight
-                const rimArg = 1 - (1 - distFromSide / rimWidthPx) ** 2;
-                if (rimArg > 0) {
-                    const dot = Math.abs(cos * specVx + (-sinOut) * specVy);
-                    const coeff = dot * Math.sqrt(rimArg);
-                    const color = 255 * coeff;
-                    const alpha = color * coeff * edgeOpacity;
-                    specData[idx] = Math.round(color);
-                    specData[idx + 1] = Math.round(color);
-                    specData[idx + 2] = Math.round(color);
-                    specData[idx + 3] = Math.round(alpha);
+                    const idx = (y * sliceWidth + x) * 4;
+                    const distFromSide = radiusPx - dist;
+                    const edgeOpacity = distSq < radiusSq ? 1 : Math.max(0, 1 - (dist - radiusPx) / ratio);
+                    const cos = dx / dist;
+                    const sinOut = dy / dist;
+
+                    if (distFromSide >= 0 && maxDisplacement > 0) {
+                        const sampleIdx = Math.min(sampleCount - 1, Math.floor((distFromSide / bezelPx) * sampleCount));
+                        const normMag = displacements[sampleIdx] / maxDisplacement;
+                        dispData[idx] = Math.round(128 - cos * normMag * 127 * edgeOpacity);
+                        dispData[idx + 1] = Math.round(128 - sinOut * normMag * 127 * edgeOpacity);
+                        dispData[idx + 2] = 0;
+                        dispData[idx + 3] = 255;
+                    }
+
+                    // Razor-sharp 1-2 CSS px specular rim matching kube.io's Liquid Glass highlight
+                    const rimArg = 1 - (1 - distFromSide / rimWidthPx) ** 2;
+                    if (rimArg > 0) {
+                        const dot = Math.abs(cos * specVx + (-sinOut) * specVy);
+                        const coeff = dot * Math.sqrt(rimArg);
+                        const color = 255 * coeff;
+                        const alpha = color * coeff * edgeOpacity;
+                        specData[idx] = Math.round(color);
+                        specData[idx + 1] = Math.round(color);
+                        specData[idx + 2] = Math.round(color);
+                        specData[idx + 3] = Math.round(alpha);
+                    }
                 }
             }
+
+            dispCtx.putImageData(dispImg, 0, 0);
+            specCtx.putImageData(specImg, 0, 0);
+
+            return {
+                dispUrl: dispCanvas.toDataURL("image/png"),
+                specUrl: specCanvas.toDataURL("image/png")
+            };
         }
 
-        dispCtx.putImageData(dispImg, 0, 0);
-        specCtx.putImageData(specImg, 0, 0);
+        const left = renderSlice(capWidth, (x) => (x < radiusPx ? x - radiusPx : 0));
+        const mid = renderSlice(1, () => 0);
+        const right = renderSlice(capWidth, (x) => (x >= capWidth - radiusPx ? x - (capWidth - radiusPx) : 0));
 
         return {
-            displacementUrl: dispCanvas.toDataURL("image/png"),
-            specularUrl: specCanvas.toDataURL("image/png")
+            capCssWidth,
+            dispLeftUrl: left.dispUrl,
+            dispMidUrl: mid.dispUrl,
+            dispRightUrl: right.dispUrl,
+            specLeftUrl: left.specUrl,
+            specMidUrl: mid.specUrl,
+            specRightUrl: right.specUrl
         };
     }
 
@@ -407,6 +433,40 @@ function initLiquidGlass() {
         return el;
     }
 
+    function createSliceMerge(prefix, outputResult) {
+        const midNode = createSvgEl("feImage", {
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+            preserveAspectRatio: "none",
+            result: `${prefix}_mid`
+        });
+        const leftNode = createSvgEl("feImage", {
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+            preserveAspectRatio: "none",
+            result: `${prefix}_left`
+        });
+        const rightNode = createSvgEl("feImage", {
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+            preserveAspectRatio: "none",
+            result: `${prefix}_right`
+        });
+        const mergeNode = createSvgEl("feMerge", { result: outputResult });
+        mergeNode.append(
+            createSvgEl("feMergeNode", { in: `${prefix}_mid` }),
+            createSvgEl("feMergeNode", { in: `${prefix}_left` }),
+            createSvgEl("feMergeNode", { in: `${prefix}_right` })
+        );
+        return { leftNode, midNode, rightNode, mergeNode };
+    }
+
     const instances = targets.map((config) => {
         const filter = createSvgEl("filter", {
             id: config.id,
@@ -419,21 +479,14 @@ function initLiquidGlass() {
             "color-interpolation-filters": "sRGB"
         });
 
-        // Kube.io SVG filter graph: blur -> displace -> saturate along specular rim -> blend white specular rim
+        // Kube.io SVG filter graph: blur -> 3-slice displace -> saturate along 3-slice specular rim -> blend white rim
         const blurNode = createSvgEl("feGaussianBlur", {
             in: "SourceGraphic",
             stdDeviation: config.blur,
             edgeMode: "duplicate",
             result: "blurred_source"
         });
-        const dispImageNode = createSvgEl("feImage", {
-            x: 0,
-            y: 0,
-            width: 1,
-            height: 1,
-            preserveAspectRatio: "none",
-            result: "displacement_map"
-        });
+        const dispSlices = createSliceMerge("disp", "displacement_map");
         const dispNode = createSvgEl("feDisplacementMap", {
             in: "blurred_source",
             in2: "displacement_map",
@@ -448,14 +501,7 @@ function initLiquidGlass() {
             values: config.specularSaturation,
             result: "displaced_saturated"
         });
-        const specImageNode = createSvgEl("feImage", {
-            x: 0,
-            y: 0,
-            width: 1,
-            height: 1,
-            preserveAspectRatio: "none",
-            result: "specular_layer"
-        });
+        const specSlices = createSliceMerge("spec", "specular_layer");
         const specSatComposite = createSvgEl("feComposite", {
             in: "displaced_saturated",
             in2: "specular_layer",
@@ -484,10 +530,16 @@ function initLiquidGlass() {
 
         filter.append(
             blurNode,
-            dispImageNode,
+            dispSlices.midNode,
+            dispSlices.leftNode,
+            dispSlices.rightNode,
+            dispSlices.mergeNode,
             dispNode,
             satNode,
-            specImageNode,
+            specSlices.midNode,
+            specSlices.leftNode,
+            specSlices.rightNode,
+            specSlices.mergeNode,
             specSatComposite,
             specFade,
             blendSat,
@@ -499,18 +551,75 @@ function initLiquidGlass() {
             config,
             filter,
             dispNode,
-            dispImageNode,
-            specImageNode,
-            lastKey: ""
+            dispSlices,
+            specSlices,
+            lastSliceKey: "",
+            lastWidth: 0,
+            capCssWidth: 0,
+            morphRaf: 0
         };
     });
 
     function disableAll() {
         for (const inst of instances) {
+            if (inst.morphRaf) {
+                cancelAnimationFrame(inst.morphRaf);
+                inst.morphRaf = 0;
+            }
             inst.config.el.classList.remove("has-liquid-glass");
             inst.config.el.style.removeProperty("backdrop-filter");
             inst.config.el.style.removeProperty("-webkit-backdrop-filter");
         }
+    }
+
+    // Cache 3-slice assets by vertical geometry (height, radius, bezel, thickness, dpr).
+    // Any width change (nav label swap OR live mobile search expansion) reuses the exact same slices.
+    const sliceCache = new Map();
+    const maxCacheEntries = 16;
+
+    function getCachedSlices(sliceKey, height, radius, bezel, thickness) {
+        if (sliceCache.has(sliceKey)) {
+            const cached = sliceCache.get(sliceKey);
+            sliceCache.delete(sliceKey);
+            sliceCache.set(sliceKey, cached);
+            return cached;
+        }
+        const profile = buildRefractionProfile(thickness, bezel);
+        const slices = createGlassSlices(height, radius, bezel, profile);
+        const entry = { maxDisplacement: profile.maxDisplacement, slices };
+        sliceCache.set(sliceKey, entry);
+        if (sliceCache.size > maxCacheEntries) {
+            const oldestKey = sliceCache.keys().next().value;
+            sliceCache.delete(oldestKey);
+        }
+        return entry;
+    }
+
+    function applyFilterWidth(inst, width) {
+        if (width < 8 || !inst.capCssWidth) return;
+        const roundedWidth = Math.round(width);
+        if (roundedWidth === inst.lastWidth) return;
+        inst.lastWidth = roundedWidth;
+
+        const cap = Math.min(inst.capCssWidth, Math.floor(roundedWidth / 2));
+        const midWidth = Math.max(0, roundedWidth - cap * 2);
+        const rightX = roundedWidth - cap;
+
+        inst.filter.setAttribute("width", String(roundedWidth));
+
+        // Tuck the opaque displacement middle strip 0.5px behind the caps to eliminate subpixel seams.
+        inst.dispSlices.leftNode.setAttribute("width", String(cap));
+        inst.dispSlices.midNode.setAttribute("x", String(Math.max(0, cap - 0.5)));
+        inst.dispSlices.midNode.setAttribute("width", String(midWidth + 1));
+        inst.dispSlices.rightNode.setAttribute("x", String(rightX));
+        inst.dispSlices.rightNode.setAttribute("width", String(cap));
+
+        // Keep translucent specular slices flush edge-to-edge so alpha never doubles.
+        inst.specSlices.leftNode.setAttribute("width", String(cap));
+        inst.specSlices.midNode.setAttribute("x", String(cap));
+        inst.specSlices.midNode.setAttribute("width", String(midWidth));
+        inst.specSlices.rightNode.setAttribute("x", String(rightX));
+        inst.specSlices.rightNode.setAttribute("width", String(cap));
     }
 
     function syncInstance(inst) {
@@ -526,32 +635,60 @@ function initLiquidGlass() {
         const radius = Math.round(Math.min(computedRadius, width / 2, height / 2));
         const bezel = Math.max(8, Math.min(radius - 1, Math.round(radius * bezelRatio)));
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const key = `${width}x${height}r${radius}b${bezel}d${dpr}`;
+        const sliceKey = `h${height}r${radius}b${bezel}t${thickness}d${dpr}`;
 
-        if (key !== inst.lastKey) {
-            inst.lastKey = key;
-            const profile = buildRefractionProfile(thickness, bezel);
-            const maps = createGlassMaps(width, height, radius, bezel, profile);
+        if (sliceKey !== inst.lastSliceKey) {
+            inst.lastSliceKey = sliceKey;
+            inst.lastWidth = 0;
+            const { maxDisplacement, slices } = getCachedSlices(sliceKey, height, radius, bezel, thickness);
+            inst.capCssWidth = slices.capCssWidth;
 
-            inst.filter.setAttribute("width", String(width));
             inst.filter.setAttribute("height", String(height));
-            inst.dispNode.setAttribute("scale", String(Math.round(profile.maxDisplacement * scaleRatio * 10) / 10));
-            inst.dispImageNode.setAttribute("width", String(width));
-            inst.dispImageNode.setAttribute("height", String(height));
-            inst.dispImageNode.setAttribute("href", maps.displacementUrl);
-            inst.specImageNode.setAttribute("width", String(width));
-            inst.specImageNode.setAttribute("height", String(height));
-            inst.specImageNode.setAttribute("href", maps.specularUrl);
+            inst.dispNode.setAttribute("scale", String(Math.round(maxDisplacement * scaleRatio * 10) / 10));
+
+            for (const node of [inst.dispSlices.leftNode, inst.dispSlices.midNode, inst.dispSlices.rightNode, inst.specSlices.leftNode, inst.specSlices.midNode, inst.specSlices.rightNode]) {
+                node.setAttribute("height", String(height));
+            }
+            inst.dispSlices.leftNode.setAttribute("href", slices.dispLeftUrl);
+            inst.dispSlices.midNode.setAttribute("href", slices.dispMidUrl);
+            inst.dispSlices.rightNode.setAttribute("href", slices.dispRightUrl);
+            inst.specSlices.leftNode.setAttribute("href", slices.specLeftUrl);
+            inst.specSlices.midNode.setAttribute("href", slices.specMidUrl);
+            inst.specSlices.rightNode.setAttribute("href", slices.specRightUrl);
         }
 
+        applyFilterWidth(inst, width);
         el.classList.add("has-liquid-glass");
         el.style.backdropFilter = `url(#${id})`;
         el.style.webkitBackdropFilter = `url(#${id})`;
     }
 
+    function startWidthMorphTracking(inst) {
+        if (reducedTransparencyQuery.matches || !inst.lastSliceKey) return;
+        if (inst.morphRaf) cancelAnimationFrame(inst.morphRaf);
+
+        const startedAt = performance.now();
+        function step(now) {
+            inst.morphRaf = 0;
+            if (reducedTransparencyQuery.matches) return;
+            applyFilterWidth(inst, inst.config.el.offsetWidth);
+            if (now - startedAt < 650) {
+                inst.morphRaf = requestAnimationFrame(step);
+            }
+        }
+        inst.morphRaf = requestAnimationFrame(step);
+    }
+
+    function stopWidthMorphTracking(inst) {
+        if (inst.morphRaf) {
+            cancelAnimationFrame(inst.morphRaf);
+            inst.morphRaf = 0;
+        }
+        syncInstance(inst);
+    }
+
     const pending = new Set();
     let syncRaf = 0;
-    let resizeDebounce = 0;
 
     function flushPending() {
         syncRaf = 0;
@@ -559,32 +696,35 @@ function initLiquidGlass() {
         pending.clear();
     }
 
-    function scheduleSync(inst, immediate = false) {
+    function scheduleSync(inst) {
         if (reducedTransparencyQuery.matches) return;
         pending.add(inst);
-        if (immediate || !inst.lastKey) {
-            if (syncRaf) return;
-            syncRaf = requestAnimationFrame(flushPending);
-            return;
-        }
-        clearTimeout(resizeDebounce);
-        resizeDebounce = setTimeout(() => {
-            if (!syncRaf) syncRaf = requestAnimationFrame(flushPending);
-        }, 120);
+        if (syncRaf) return;
+        syncRaf = requestAnimationFrame(flushPending);
     }
 
     const resizeObserver = new ResizeObserver((entries) => {
         for (const entry of entries) {
             const inst = instances.find((item) => item.config.el === entry.target);
-            if (inst) scheduleSync(inst, false);
+            if (inst) scheduleSync(inst);
         }
     });
 
     for (const inst of instances) {
         resizeObserver.observe(inst.config.el);
+        inst.config.el.addEventListener("transitionrun", (event) => {
+            if (event.target === inst.config.el && event.propertyName === "width") {
+                startWidthMorphTracking(inst);
+            }
+        });
         inst.config.el.addEventListener("transitionend", (event) => {
             if (event.target === inst.config.el && event.propertyName === "width") {
-                scheduleSync(inst, true);
+                stopWidthMorphTracking(inst);
+            }
+        });
+        inst.config.el.addEventListener("transitioncancel", (event) => {
+            if (event.target === inst.config.el && event.propertyName === "width") {
+                stopWidthMorphTracking(inst);
             }
         });
     }
@@ -594,7 +734,7 @@ function initLiquidGlass() {
             disableAll();
             return;
         }
-        for (const inst of instances) scheduleSync(inst, true);
+        for (const inst of instances) scheduleSync(inst);
     }
 
     applyState();
@@ -927,20 +1067,46 @@ function initAbstractToggles(container) {
 }
 
 function initLazyMedia(container) {
-    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const videos = container.querySelectorAll("video.lazy-video");
+    const visibleVideos = new Set();
 
-    // Play previews only while they are on screen; reduced-motion visitors get controls instead.
-    const playbackObserver = new IntersectionObserver((entries) => {
-        for (const { target: video, intersectionRatio } of entries) {
-            if (intersectionRatio >= 0.15 && !prefersReducedMotion) {
+    function syncVideoPlayback() {
+        for (const video of visibleVideos) {
+            const isHidden = Boolean(video.closest("[hidden]"));
+            if (!document.hidden && !reducedMotionQuery.matches && !isHidden) {
                 video.play().catch(() => {});
             } else {
                 video.pause();
             }
         }
+    }
+
+    // Play previews only while visible in an active tab; reduced-motion visitors get controls instead.
+    const playbackObserver = new IntersectionObserver((entries) => {
+        for (const { target: video, intersectionRatio } of entries) {
+            if (intersectionRatio >= 0.15) {
+                visibleVideos.add(video);
+                if (!document.hidden && !reducedMotionQuery.matches && !video.closest("[hidden]")) {
+                    video.play().catch(() => {});
+                }
+            } else {
+                visibleVideos.delete(video);
+                video.pause();
+            }
+        }
     }, {
         threshold: 0.15
+    });
+
+    document.addEventListener("visibilitychange", syncVideoPlayback);
+    reducedMotionQuery.addEventListener?.("change", () => {
+        for (const video of container.querySelectorAll("video")) {
+            if (!video.classList.contains("lazy-video")) {
+                video.controls = reducedMotionQuery.matches;
+            }
+        }
+        syncVideoPlayback();
     });
 
     // Posters load well ahead of the viewport so a frame is ready before the video is.
@@ -961,7 +1127,7 @@ function initLazyMedia(container) {
             if (!isIntersecting) continue;
 
             video.src = video.dataset.src;
-            video.controls = prefersReducedMotion;
+            video.controls = reducedMotionQuery.matches;
             video.load();
             video.classList.remove("lazy-video");
             playbackObserver.observe(video);
@@ -1017,6 +1183,10 @@ function initPublicationSearch(container) {
         for (const { item, text } of entries) {
             const isMatch = tokens.every((token) => text.includes(token));
             item.hidden = !isMatch;
+            if (!isMatch) {
+                const video = item.querySelector("video");
+                if (video && !video.paused) video.pause();
+            }
             if (isMatch) matchCount++;
         }
 
@@ -1089,6 +1259,20 @@ function initPublicationSearch(container) {
         } else {
             input.blur();
         }
+    });
+
+    // Quick keyboard shortcut: pressing "/" jumps cleanly to publication search.
+    document.addEventListener("keydown", (event) => {
+        if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+        const active = document.activeElement;
+        if (active && (active.matches("input, textarea, select") || active.isContentEditable)) return;
+
+        event.preventDefault();
+        const publicationsSection = document.getElementById("publications");
+        if (publicationsSection && publicationsSection.getBoundingClientRect().top > window.innerHeight * 0.5) {
+            publicationsSection.scrollIntoView({ behavior: reducedMotionQuery.matches ? "auto" : "smooth" });
+        }
+        input.focus({ preventScroll: true });
     });
 
     let debounceTimer;

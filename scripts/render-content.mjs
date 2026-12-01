@@ -67,38 +67,37 @@ function renderMedia(paper) {
 }
 
 function renderLinks(paper) {
-    const links = [];
+    const items = [];
 
     if (paper.url) {
         const isPaper = isPaperUrl(paper.url);
-        links.push({
-            href: paper.url,
-            icon: isPaper ? "file-lines" : "up-right-from-square",
-            label: isPaper ? "Paper" : "Project Page"
-        });
+        const label = isPaper ? "Paper" : "Project Page";
+        const icon = isPaper ? "file-lines" : "up-right-from-square";
+        const paperAttribute = paper.url === paper.paper ? " data-paper-link" : "";
+        items.push(`<a href="${escapeHtml(paper.url)}" target="_blank" rel="noopener noreferrer" class="project-link" aria-label="${label} (opens in a new tab)"${paperAttribute}>${renderIcon(icon)}${label}</a>`);
     }
 
     if (paper.paper && paper.paper !== paper.url) {
-        links.push({ href: paper.paper, icon: "file-lines", label: "Paper" });
+        items.push(`<a href="${escapeHtml(paper.paper)}" target="_blank" rel="noopener noreferrer" class="project-link" aria-label="Paper (opens in a new tab)" data-paper-link>${renderIcon("file-lines")}Paper</a>`);
     }
 
-    if (links.length === 0) return "";
+    if (items.length === 0) return "";
 
-    const items = links.map((link) => {
-        // Publication search also matches the paper URL, so mark the link that carries it.
-        const paperAttribute = link.href === paper.paper ? " data-paper-link" : "";
-        return `<a href="${escapeHtml(link.href)}" target="_blank" rel="noopener noreferrer" class="project-link" aria-label="${link.label} (opens in a new tab)"${paperAttribute}>${renderIcon(link.icon)}${link.label}</a>`;
-    });
+    return `<div class="mt-2.5 publication-links">${items.join("")}</div>`;
+}
 
-    return `<div class="mt-2 publication-links">${items.join("")}</div>`;
+function renderAbstractToggle(paper, index) {
+    if (!paper.abstract) return "";
+
+    const abstractId = `abstract-${index}`;
+    return `<button type="button" class="abstract-toggle" aria-expanded="false" aria-controls="${abstractId}" aria-label="Abstract: ${escapeHtml(paper.title)}">${renderIcon("chevron-down", "abstract-chevron")}</button>`;
 }
 
 function renderAbstract(paper, index) {
     if (!paper.abstract) return "";
 
     const abstractId = `abstract-${index}`;
-    return `<div class="abstract-content" id="${abstractId}"><div class="abstract-inner"><p class="mt-2 text-sm">${escapeHtml(paper.abstract)}</p></div></div>
-                        <button type="button" class="abstract-toggle" aria-expanded="false" aria-controls="${abstractId}" aria-label="Abstract: ${escapeHtml(paper.title)}">${renderIcon("chevron-down", "abstract-chevron")}</button>`;
+    return `<div class="abstract-content" id="${abstractId}"><div class="abstract-inner"><p>${escapeHtml(paper.abstract)}</p></div></div>`;
 }
 
 function renderPublication(paper, index) {
@@ -117,10 +116,11 @@ function renderPublication(paper, index) {
                         <p class="publication-authors mb-0 text-sm">${renderAuthors(paper.authors)}</p>
                         ${renderAuthorsNote(paper)}
                         ${renderLinks(paper)}
-                        ${renderAbstract(paper, index)}
+                        ${renderAbstractToggle(paper, index)}
                     </div>
                 </div>
             </div>
+            ${renderAbstract(paper, index)}
         </div>
     </div>`;
 }
