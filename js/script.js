@@ -1423,6 +1423,7 @@ function initPublicationSearch(container) {
     });
     searchIndex.addAll(entries);
 
+    const publicationsSection = document.getElementById("publications");
     const activeCardAnimations = new Set();
     let debounceTimer;
     let lastVisibleSignature = entries.map((entry) => entry.id).join(",");
@@ -1434,55 +1435,86 @@ function initPublicationSearch(container) {
         activeCardAnimations.clear();
     }
 
-    // Card-level FLIP animation via Web Animations API: glides matching cards smoothly into place
-    // inside their normal stacking context so the Liquid Glass search/nav pills stay crisp, live,
-    // and strictly above the cards with zero View Transition snapshot artifacts.
-    function animateFilterFlip(matchedIds, rawValue, trimmed) {
+    function getPublicationsAnchorY() {
+        if (!publicationsSection) return null;
+        const scrollMarginTop = parseFloat(getComputedStyle(publicationsSection).scrollMarginTop) || 84;
+        return Math.max(0, Math.round(window.scrollY + publicationsSection.getBoundingClientRect().top - scrollMarginTop));
+    }
+
+    function runEntranceAnimation(element, delayMs = 0) {
+        if (!element || typeof element.animate !== "function") return;
+        const animation = element.animate(
+            [
+                { opacity: 0, transform: "translateY(10px)" },
+                { opacity: 1, transform: "translateY(0)" }
+            ],
+            { duration: 220, delay: delayMs, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" }
+        );
+        activeCardAnimations.add(animation);
+        animation.finished.finally(() => activeCardAnimations.delete(animation)).catch(() => {});
+    }
+
+    // Card-level FLIP animation via Web Animations API: glides in-viewport cards smoothly into
+    // place inside their normal stacking context so Liquid Glass controls stay crisp and live.
+    function animateFilterFlip(matchedIds, rawValue, trimmed, anchoredScroll) {
         cancelCardAnimations();
 
+        // Only track cards currently intersecting the viewport so off-screen matches never fly across the page.
         const beforeTop = new Map();
-        for (const entry of entries) {
-            if (!entry.item.hidden) {
-                beforeTop.set(entry.id, entry.item.getBoundingClientRect().top);
+        if (anchoredScroll === null) {
+            const viewportHeight = window.innerHeight;
+            for (const entry of entries) {
+                if (entry.item.hidden) continue;
+                const rect = entry.item.getBoundingClientRect();
+                if (rect.bottom > 0 && rect.top < viewportHeight) {
+                    beforeTop.set(entry.id, rect.top);
+                }
             }
         }
 
         applyFilterDom(matchedIds, rawValue, trimmed);
 
+        if (anchoredScroll !== null) {
+            // Anchor synchronously before paint so the browser never flashes a clamped scroll jump.
+            window.scrollTo({ top: anchoredScroll, behavior: "instant" });
+            window.dispatchEvent(new Event("scroll"));
+        }
+
         if (typeof Element.prototype.animate !== "function") return;
+
+        if (matchedIds.length === 0) {
+            runEntranceAnimation(emptyState);
+            return;
+        }
+
+        const viewportHeight = window.innerHeight;
+        let visibleEntranceIndex = 0;
 
         for (const id of matchedIds) {
             const entry = entryById.get(id);
             if (!entry || entry.item.hidden) continue;
 
+            const rect = entry.item.getBoundingClientRect();
+            if (rect.bottom <= 0 || rect.top >= viewportHeight) continue;
+
             const oldTop = beforeTop.get(id);
-            const newTop = entry.item.getBoundingClientRect().top;
-            let animation = null;
 
             if (oldTop === undefined) {
-                animation = entry.item.animate(
-                    [
-                        { opacity: 0, transform: "translateY(10px)" },
-                        { opacity: 1, transform: "translateY(0)" }
-                    ],
-                    { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
-                );
+                runEntranceAnimation(entry.item, Math.min(visibleEntranceIndex * 24, 96));
+                visibleEntranceIndex++;
             } else {
-                const deltaY = oldTop - newTop;
-                if (Math.abs(deltaY) > 1 && Math.abs(deltaY) < window.innerHeight * 2) {
-                    animation = entry.item.animate(
+                const deltaY = oldTop - rect.top;
+                if (Math.abs(deltaY) > 1 && Math.abs(deltaY) < viewportHeight) {
+                    const animation = entry.item.animate(
                         [
                             { transform: `translateY(${deltaY}px)` },
                             { transform: "translateY(0)" }
                         ],
                         { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
                     );
+                    activeCardAnimations.add(animation);
+                    animation.finished.finally(() => activeCardAnimations.delete(animation)).catch(() => {});
                 }
-            }
-
-            if (animation) {
-                activeCardAnimations.add(animation);
-                animation.finished.finally(() => activeCardAnimations.delete(animation)).catch(() => {});
             }
         }
     }
@@ -1575,32 +1607,6 @@ function initPublicationSearch(container) {
         }
     }
 
-    function keepResultsFramed() {
-        requestAnimationFrame(() => {
-            const publicationsSection = document.getElementById("publications");
-            const firstMatch = container.querySelector(":scope > div:not([hidden])");
-            const navClearTop = window.matchMedia("(max-width: 768px)").matches ? 68 : 82;
-            const clearTop = field.getBoundingClientRect().bottom + 16;
-
-            if (!publicationsSection) return;
-            const secTop = publicationsSection.getBoundingClientRect().top;
-            const firstNearTop = !firstMatch || (firstMatch.getBoundingClientRect().top - secTop) < 160;
-            if (firstNearTop && secTop < navClearTop) {
-                const targetY = Math.max(0, window.scrollY + secTop - navClearTop);
-                window.scrollTo({
-                    top: targetY,
-                    behavior: reducedMotionQuery.matches ? "auto" : "smooth"
-                });
-            } else if (firstMatch && firstMatch.getBoundingClientRect().top < clearTop) {
-                const targetY = Math.max(0, window.scrollY + firstMatch.getBoundingClientRect().top - clearTop);
-                window.scrollTo({
-                    top: targetY,
-                    behavior: reducedMotionQuery.matches ? "auto" : "smooth"
-                });
-            }
-        });
-    }
-
     function filterPublications(fromUserInput = false, updateUrl = true) {
         const rawValue = input.value;
         const trimmed = rawValue.trim();
@@ -1613,15 +1619,29 @@ function initPublicationSearch(container) {
             syncQueryParam(trimmed);
         }
 
+        // Apply viewport-height floor before collapsing cards so the browser never clamps scrollY upward.
+        publicationsSection?.classList.toggle("is-searching", trimmed !== "");
+
+        // If the visitor is scrolled down into the publication list when the result set changes,
+        // anchor cleanly to the top of Publications synchronously before paint so results appear
+        // immediately below the search bar with zero clamped flash or smooth-scroll bounce.
+        let anchoredScroll = null;
+        if (fromUserInput && listChanged && publicationsSection) {
+            const anchorY = getPublicationsAnchorY();
+            if (anchorY !== null && window.scrollY > anchorY + 4) {
+                anchoredScroll = anchorY;
+            }
+        }
+
         if (fromUserInput && listChanged && !reducedMotionQuery.matches) {
-            animateFilterFlip(matchedIds, rawValue, trimmed);
+            animateFilterFlip(matchedIds, rawValue, trimmed, anchoredScroll);
         } else {
             cancelCardAnimations();
             applyFilterDom(matchedIds, rawValue, trimmed);
-        }
-
-        if (fromUserInput && trimmed && field) {
-            keepResultsFramed();
+            if (anchoredScroll !== null) {
+                window.scrollTo({ top: anchoredScroll, behavior: "instant" });
+                window.dispatchEvent(new Event("scroll"));
+            }
         }
     }
 

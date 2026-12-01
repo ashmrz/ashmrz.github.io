@@ -138,6 +138,49 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await expect(visibleCards.first()).toContainText("3DGUT");
     });
 
+    test("searching from deep in the publications list cleanly anchors sparse results without jumping to Education or Home", async ({ page }) => {
+        await page.goto("/");
+
+        // Scroll deep down into the publication list (paper #20).
+        await page.locator(".publication-card-custom").nth(19).scrollIntoViewIfNeeded();
+        const searchInput = page.locator("#publicationSearch");
+        await searchInput.click();
+        await searchInput.fill("3dgut");
+        await searchInput.press("Enter");
+
+        const visibleCards = page.locator("#publications-container > div:not([hidden])");
+        await expect(visibleCards).toHaveCount(1);
+
+        const metrics = await page.evaluate(() => {
+            const pubTop = document.getElementById("publications").getBoundingClientRect().top;
+            const searchRect = document.getElementById("search-field").getBoundingClientRect();
+            const cardRect = document.querySelector("#publications-container > div:not([hidden])").getBoundingClientRect();
+            return {
+                scrollY: window.scrollY,
+                pubTop,
+                searchTop: searchRect.top,
+                cardTop: cardRect.top,
+                cardBottom: cardRect.bottom,
+                viewportHeight: window.innerHeight
+            };
+        });
+
+        // Publications header + search pill stay framed cleanly near top of viewport, and the matching card is immediately visible.
+        expect(metrics.scrollY).toBeGreaterThan(200);
+        expect(metrics.pubTop).toBeGreaterThanOrEqual(50);
+        expect(metrics.pubTop).toBeLessThanOrEqual(130);
+        expect(metrics.cardTop).toBeGreaterThan(metrics.searchTop);
+        expect(metrics.cardTop).toBeLessThan(metrics.viewportHeight * 0.6);
+
+        // Refining to zero matches keeps the header and search bar locked in place with zero collapse.
+        await searchInput.click();
+        await searchInput.fill("zzznomatch999");
+        await searchInput.press("Enter");
+        await expect(page.locator("#publication-empty")).toBeVisible();
+        const emptyPubTop = await page.locator("#publications").evaluate((el) => el.getBoundingClientRect().top);
+        expect(Math.abs(emptyPubTop - metrics.pubTop)).toBeLessThanOrEqual(4);
+    });
+
     test("expanding an abstract keeps preview media dimensions unchanged", async ({ page }) => {
         await page.goto("/");
 

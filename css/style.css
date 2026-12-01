@@ -711,6 +711,12 @@ footer p {
     align-items: start;
 }
 
+/* Keep at least one viewport below the Publications header while filtering so sparse or empty
+ * search results never collapse the page height and snap Education/Home back into view. */
+.publications-section.is-searching {
+    min-height: calc(100dvh - var(--nav-height, 46px) - 7.5rem);
+}
+
 .publications-header {
     grid-column: 1;
     grid-row: 1;
