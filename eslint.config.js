@@ -6,8 +6,10 @@ export default [
         ignores: [
             "dist/**",
             "node_modules/**",
+            "playwright-report/**",
             "public/**",
-            "source-media/**"
+            "source-media/**",
+            "test-results/**"
         ]
     },
     eslint.configs.recommended,
@@ -25,6 +27,17 @@ export default [
             ecmaVersion: "latest",
             sourceType: "module",
             globals: globals.node
+        }
+    },
+    {
+        files: ["tests/**/*.js"],
+        languageOptions: {
+            ecmaVersion: "latest",
+            sourceType: "module",
+            globals: {
+                ...globals.node,
+                ...globals.browser
+            }
         }
     }
 ];

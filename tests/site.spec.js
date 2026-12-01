@@ -1,0 +1,234 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test } from "@playwright/test";
+
+const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const papersData = JSON.parse(await readFile(path.join(repositoryRoot, "content/papers.json"), "utf8")).papers;
+const experienceData = JSON.parse(await readFile(path.join(repositoryRoot, "content/experience.json"), "utf8")).experience;
+
+test.describe("Website smoke, layout, and interaction checks", () => {
+    test("renders all content with zero errors and no horizontal overflow", async ({ page }) => {
+        const consoleErrors = [];
+        const pageErrors = [];
+        const failedRequests = [];
+
+        page.on("console", (message) => {
+            if (message.type() === "error") consoleErrors.push(message.text());
+        });
+        page.on("pageerror", (error) => pageErrors.push(error.message));
+        page.on("response", (response) => {
+            if (response.url().startsWith("http://127.0.0.1:4173") && response.status() >= 400) {
+                failedRequests.push(`${response.status()} ${response.url()}`);
+            }
+        });
+
+        await page.goto("/");
+        await page.waitForLoadState("networkidle");
+
+        await expect(page.locator(".publication-card-custom")).toHaveCount(papersData.length);
+        await expect(page.locator(".timeline-item")).toHaveCount(experienceData.length);
+
+        const metrics = await page.evaluate(() => {
+            const portrait = document.querySelector(".profile-image");
+            return {
+                scrollWidth: document.documentElement.scrollWidth,
+                innerWidth: window.innerWidth,
+                portraitLoaded: Boolean(portrait && portrait.complete && portrait.naturalWidth > 0),
+                yearText: document.getElementById("current-year")?.textContent?.trim() || ""
+            };
+        });
+
+        expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth + 1);
+        expect(metrics.portraitLoaded).toBe(true);
+        expect(metrics.yearText).toMatch(/^20\d{2}$/);
+        expect(consoleErrors).toEqual([]);
+        expect(pageErrors).toEqual([]);
+        expect(failedRequests).toEqual([]);
+    });
+
+    test("section navigation popover opens, navigates cleanly, and dismisses on Escape", async ({ page }) => {
+        await page.goto("/");
+
+        const navToggle = page.locator("#nav-current");
+        await expect(navToggle).toBeVisible();
+        await navToggle.click();
+
+        const navList = page.locator("#nav-list");
+        await expect(navList).toBeVisible();
+        await expect(navList.locator("button.nav-item")).toHaveCount(5);
+
+        await navList.getByRole("button", { name: "Publications" }).click();
+        await expect(navToggle).toHaveAttribute("aria-expanded", "false");
+
+        await expect.poll(async () => {
+            return page.evaluate(() => {
+                const heading = document.querySelector("#publications .section-title");
+                const nav = document.getElementById("section-nav");
+                if (!heading || !nav) return -1;
+                return heading.getBoundingClientRect().top - nav.getBoundingClientRect().bottom;
+            });
+        }).toBeGreaterThanOrEqual(-4);
+
+        await navToggle.click();
+        await expect(navToggle).toHaveAttribute("aria-expanded", "true");
+        await page.keyboard.press("Escape");
+        await expect(navToggle).toHaveAttribute("aria-expanded", "false");
+    });
+
+    test("experience timeline opens on newest role and supports prev/next controls", async ({ page }) => {
+        await page.goto("/");
+
+        const shell = page.locator(".timeline-shell");
+        await shell.scrollIntoViewIfNeeded();
+        await expect(shell).not.toHaveClass(/is-loading/);
+
+        const newestCompany = experienceData[experienceData.length - 1].company;
+        const lastItem = page.locator(".timeline-item").last();
+        await expect(lastItem).toContainText(newestCompany);
+
+        const prevButton = page.locator(".timeline-control").first();
+        if (await prevButton.isVisible()) {
+            const initialScroll = await page.locator(".timeline-container").evaluate((el) => el.scrollLeft);
+            await prevButton.click();
+            await expect.poll(() => page.locator(".timeline-container").evaluate((el) => el.scrollLeft)).toBeLessThan(initialScroll);
+        }
+    });
+
+    test("fuzzy ranked search handles typos, syncs ?q= URL, restores order, and supports / shortcut", async ({ page }) => {
+        await page.goto("/");
+
+        const searchInput = page.locator("#publicationSearch");
+        await page.keyboard.press("/");
+        await expect(searchInput).toBeFocused();
+
+        // Intentional typo ("gausian") should still match Gaussian papers via MiniSearch fuzzy matching.
+        await searchInput.fill("gausian");
+        await expect(page).toHaveURL(/\?q=gausian$/);
+
+        const visibleCards = page.locator("#publications-container > div:not([hidden])");
+        await expect.poll(() => visibleCards.count()).toBeGreaterThan(0);
+        expect(await visibleCards.count()).toBeLessThan(papersData.length);
+        await expect(page.locator("#publication-search-status")).toContainText(`of ${papersData.length} publications shown`);
+
+        // Clearing search removes ?q= and restores original chronological data-pub-index order.
+        await page.locator("#publication-search-clear-inline").click();
+        await expect(page).not.toHaveURL(/[?&]q=/);
+        await expect(visibleCards).toHaveCount(papersData.length);
+
+        const restoredIndices = await page.locator("#publications-container > div").evaluateAll(
+            (nodes) => nodes.map((node) => Number(node.dataset.pubIndex))
+        );
+        expect(restoredIndices).toEqual(papersData.map((_, index) => index));
+
+        // Non-matching query displays empty state and clears cleanly.
+        await searchInput.fill("zzznomatch999");
+        await expect(page.locator("#publication-empty")).toBeVisible();
+        await page.locator("#publication-search-clear").click();
+        await expect(page.locator("#publication-empty")).toBeHidden();
+        await expect(visibleCards).toHaveCount(papersData.length);
+
+        // Deep link with ?q= pre-filters on initial load.
+        await page.goto("/?q=3dgut");
+        await expect(searchInput).toHaveValue("3dgut");
+        await expect(visibleCards.first()).toContainText("3DGUT");
+    });
+
+    test("expanding an abstract keeps preview media dimensions unchanged", async ({ page }) => {
+        await page.goto("/");
+
+        const firstCard = page.locator(".publication-card-custom.pointer").first();
+        await firstCard.scrollIntoViewIfNeeded();
+        const mediaBox = firstCard.locator(".media-container-custom");
+        const beforeHeight = (await mediaBox.boundingBox()).height;
+
+        await firstCard.locator(".publication-title").click();
+        await expect(firstCard).toHaveClass(/expanded/);
+        await expect(firstCard.locator(".abstract-toggle")).toHaveAttribute("aria-expanded", "true");
+
+        const afterHeight = (await mediaBox.boundingBox()).height;
+        expect(Math.abs(afterHeight - beforeHeight)).toBeLessThanOrEqual(1.5);
+    });
+
+    test("lazy-loaded preview videos attach AV1 first with H.264 fallback", async ({ page }) => {
+        await page.goto("/");
+
+        const firstVideo = page.locator("#publications-container video").first();
+        await firstVideo.scrollIntoViewIfNeeded();
+        await expect(firstVideo).not.toHaveClass(/lazy-video/);
+
+        const sources = await firstVideo.locator("source").evaluateAll((elements) =>
+            elements.map((el) => ({ src: el.getAttribute("src"), type: el.getAttribute("type") }))
+        );
+
+        expect(sources).toHaveLength(2);
+        expect(sources[0].src).toMatch(/^\/media\/paper_videos\/av1\/.+\.mp4$/);
+        expect(sources[0].type).toContain("av01");
+        expect(sources[1].src).toMatch(/^\/media\/paper_videos\/web_optimized\/.+\.mp4$/);
+        expect(sources[1].type).toBe("video/mp4");
+    });
+
+    test("media lightbox opens for 2x2 video and static figure, and dismisses via Escape or close button", async ({ page }) => {
+        await page.goto("/");
+
+        const labeledTrigger = page.locator("[data-lightbox-trigger]:has(.media-composite-label-grid)").first();
+        await labeledTrigger.scrollIntoViewIfNeeded();
+        const parentCard = labeledTrigger.locator("xpath=ancestor::div[contains(@class, 'publication-card-custom')]");
+
+        await labeledTrigger.click();
+
+        const dialog = page.locator("#media-lightbox");
+        await expect(dialog).toHaveAttribute("open", "");
+        await expect(parentCard).not.toHaveClass(/expanded/);
+        await expect(dialog.locator("video.lightbox-video")).toHaveAttribute("controls", "");
+        await expect(dialog.locator(".media-composite-label-cell")).toHaveCount(4);
+        await expect(dialog.locator("#lightbox-title")).not.toBeEmpty();
+
+        const modalSources = await dialog.locator("video.lightbox-video source").count();
+        expect(modalSources).toBeGreaterThanOrEqual(2);
+
+        await page.keyboard.press("Escape");
+        await expect(dialog).not.toHaveAttribute("open", "");
+        await expect(dialog.locator("#lightbox-stage > *")).toHaveCount(0);
+
+        const imageTrigger = page.locator("[data-lightbox-trigger]:has(img.image-media)").first();
+        await imageTrigger.scrollIntoViewIfNeeded();
+        await imageTrigger.click();
+
+        await expect(dialog).toHaveAttribute("open", "");
+        await expect(dialog.locator("img.lightbox-image")).toBeVisible();
+
+        await dialog.locator("#lightbox-close").click();
+        await expect(dialog).not.toHaveAttribute("open", "");
+    });
+
+    test("mobile search pill expands smoothly across the header on focus", async ({ page, viewport }) => {
+        test.skip(!viewport || viewport.width > 600, "Mobile-only layout test");
+
+        await page.goto("/");
+        const searchInput = page.locator("#publicationSearch");
+        await searchInput.scrollIntoViewIfNeeded();
+        await searchInput.click();
+
+        await expect(page.locator("body")).toHaveClass(/search-mobile-expanded/);
+        await expect.poll(async () => {
+            const box = await page.locator("#search-field").boundingBox();
+            return box ? box.width : 0;
+        }).toBeGreaterThan(viewport.width - 48);
+
+        await searchInput.blur();
+        await expect(page.locator("body")).not.toHaveClass(/search-mobile-expanded/);
+    });
+
+    test("prefers-reduced-motion shows video controls and filters without animations", async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.goto("/");
+
+        const firstVideo = page.locator("#publications-container video").first();
+        await firstVideo.scrollIntoViewIfNeeded();
+        await expect(firstVideo).toHaveAttribute("controls", "");
+
+        await page.locator("#publicationSearch").fill("cosmos");
+        await expect(page.locator("#publications-container > div:not([hidden])").first()).toContainText("Cosmos");
+    });
+});

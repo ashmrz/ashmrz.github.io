@@ -1,9 +1,12 @@
+import MiniSearch from "minisearch";
+
 /*
  * Browser behavior for the site. The page content is rendered into index.html at build time
  * (see vite.config.js and scripts/render-content.mjs); this module only adds interactivity.
  */
 const SEARCH_DEBOUNCE_MS = 220;
 const SVG_NS = "http://www.w3.org/2000/svg";
+const AV1_MIME_TYPE = 'video/mp4; codecs="av01.0.05M.08"';
 
 initBackgroundMesh();
 initSectionNav();
@@ -966,7 +969,8 @@ function adjustLogoBackground(logo) {
 }
 
 /**
- * Publications: abstract toggles, lazy preview media, sticky search pill, and filtering.
+ * Publications: abstract toggles, lazy AV1/H.264 preview media, full-resolution lightbox,
+ * sticky search pill, and fuzzy ranked filtering with View Transitions and URL query sync.
  */
 function initPublications() {
     const container = document.getElementById("publications-container");
@@ -974,8 +978,26 @@ function initPublications() {
 
     initAbstractToggles(container);
     initLazyMedia(container);
+    initMediaLightbox(container);
     initStickySearch();
     initPublicationSearch(container);
+}
+
+/** Populates a <video> element with AV1 first (when available) and H.264 as automatic fallback. */
+function attachVideoSources(video, h264Src, av1Src) {
+    video.replaceChildren();
+    if (av1Src) {
+        const av1Source = document.createElement("source");
+        av1Source.src = av1Src;
+        av1Source.type = AV1_MIME_TYPE;
+        video.append(av1Source);
+    }
+    if (h264Src) {
+        const h264Source = document.createElement("source");
+        h264Source.src = h264Src;
+        h264Source.type = "video/mp4";
+        video.append(h264Source);
+    }
 }
 
 /**
@@ -1053,9 +1075,9 @@ function initStickySearch() {
 }
 
 function initAbstractToggles(container) {
-    // The whole card toggles its abstract, except for links and native video controls.
+    // The card body toggles its abstract, except for links, media lightbox triggers, and video controls.
     container.addEventListener("click", (event) => {
-        if (event.target.closest("a, video[controls]")) return;
+        if (event.target.closest("a, video[controls], [data-lightbox-trigger]")) return;
         if (window.getSelection()?.toString().trim()) return;
 
         const card = event.target.closest(".publication-card-custom.pointer");
@@ -1064,6 +1086,144 @@ function initAbstractToggles(container) {
         const isExpanded = card.classList.toggle("expanded");
         card.querySelector(".abstract-toggle")?.setAttribute("aria-expanded", String(isExpanded));
     });
+}
+
+function initMediaLightbox(container) {
+    const dialog = document.getElementById("media-lightbox");
+    const stage = document.getElementById("lightbox-stage");
+    const closeButton = document.getElementById("lightbox-close");
+    const venueEl = document.getElementById("lightbox-venue");
+    const titleEl = document.getElementById("lightbox-title");
+    const linksEl = document.getElementById("lightbox-links");
+
+    if (!dialog || !stage || typeof dialog.showModal !== "function") return;
+
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let activeTrigger = null;
+    let pausedInlineVideo = null;
+
+    function openLightbox(trigger) {
+        const card = trigger.closest(".publication-card-custom");
+        if (!card) return;
+
+        const inlineVideo = trigger.querySelector("video");
+        const inlineImage = trigger.querySelector("img");
+        if (!inlineVideo && !inlineImage) return;
+
+        activeTrigger = trigger;
+        pausedInlineVideo = null;
+        stage.replaceChildren();
+        stage.classList.toggle("lightbox-stage--video", Boolean(inlineVideo));
+
+        const frame = document.createElement("div");
+        frame.className = "lightbox-media-frame";
+
+        if (inlineVideo) {
+            const modalVideo = document.createElement("video");
+            modalVideo.className = "lightbox-video";
+            modalVideo.controls = true;
+            modalVideo.playsInline = true;
+            modalVideo.loop = true;
+            modalVideo.muted = true;
+            modalVideo.preload = "auto";
+            modalVideo.setAttribute("aria-label", inlineVideo.getAttribute("aria-label") || "Publication video preview");
+            const poster = inlineVideo.poster || inlineVideo.dataset.poster;
+            if (poster) modalVideo.poster = poster;
+            attachVideoSources(modalVideo, inlineVideo.dataset.src, inlineVideo.dataset.srcAv1);
+
+            const resumeTime = Number.isFinite(inlineVideo.currentTime) ? inlineVideo.currentTime : 0;
+            if (!inlineVideo.paused) {
+                inlineVideo.pause();
+                pausedInlineVideo = inlineVideo;
+            }
+
+            modalVideo.addEventListener("loadedmetadata", () => {
+                if (resumeTime > 0 && resumeTime < (modalVideo.duration || Infinity)) {
+                    try {
+                        modalVideo.currentTime = resumeTime;
+                    } catch {
+                        // Ignore seek errors before full buffering.
+                    }
+                }
+            }, { once: true });
+
+            frame.append(modalVideo);
+            stage.append(frame);
+            modalVideo.load();
+            if (!reducedMotionQuery.matches) {
+                modalVideo.play().catch(() => {});
+            }
+        } else if (inlineImage) {
+            const modalImage = document.createElement("img");
+            modalImage.className = "lightbox-image";
+            modalImage.src = inlineImage.currentSrc || inlineImage.src;
+            modalImage.alt = inlineImage.alt;
+            frame.append(modalImage);
+            stage.append(frame);
+        }
+
+        const labels = trigger.querySelector(".media-composite-label-grid");
+        if (labels) {
+            frame.append(labels.cloneNode(true));
+        }
+
+        if (venueEl) venueEl.textContent = card.querySelector(".venue-badge")?.textContent.trim() || "";
+        if (titleEl) titleEl.textContent = card.querySelector(".publication-title")?.textContent.trim() || "";
+
+        if (linksEl) {
+            linksEl.replaceChildren();
+            card.querySelectorAll(".publication-links a.project-link").forEach((link) => {
+                linksEl.append(link.cloneNode(true));
+            });
+        }
+
+        dialog.showModal();
+    }
+
+    function cleanupAfterClose() {
+        const modalVideo = stage.querySelector("video");
+        if (modalVideo) {
+            modalVideo.pause();
+            modalVideo.replaceChildren();
+            modalVideo.load();
+        }
+        stage.replaceChildren();
+        stage.classList.remove("lightbox-stage--video");
+
+        if (pausedInlineVideo && !document.hidden && !reducedMotionQuery.matches && !pausedInlineVideo.closest("[hidden]")) {
+            pausedInlineVideo.play().catch(() => {});
+        }
+        pausedInlineVideo = null;
+
+        if (activeTrigger) {
+            activeTrigger.focus({ preventScroll: true });
+            activeTrigger = null;
+        }
+    }
+
+    container.addEventListener("click", (event) => {
+        if (event.target.closest("video[controls]")) return;
+        const trigger = event.target.closest("[data-lightbox-trigger]");
+        if (!trigger) return;
+        openLightbox(trigger);
+    });
+
+    container.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const trigger = event.target.closest("[data-lightbox-trigger]");
+        if (!trigger) return;
+        event.preventDefault();
+        openLightbox(trigger);
+    });
+
+    closeButton?.addEventListener("click", () => dialog.close());
+
+    // Clicking the blurred backdrop outside .lightbox-surface dismisses the dialog.
+    dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+    });
+
+    dialog.addEventListener("close", cleanupAfterClose);
 }
 
 function initLazyMedia(container) {
@@ -1126,7 +1286,7 @@ function initLazyMedia(container) {
         for (const { target: video, isIntersecting } of entries) {
             if (!isIntersecting) continue;
 
-            video.src = video.dataset.src;
+            attachVideoSources(video, video.dataset.src, video.dataset.srcAv1);
             video.controls = reducedMotionQuery.matches;
             video.load();
             video.classList.remove("lazy-video");
@@ -1152,6 +1312,7 @@ function initLazyMedia(container) {
 function initPublicationSearch(container) {
     const input = document.getElementById("publicationSearch");
     const field = document.getElementById("search-field");
+    const sectionNav = document.getElementById("section-nav");
     const status = document.getElementById("publication-search-status");
     const emptyState = document.getElementById("publication-empty");
     const emptyTerm = document.getElementById("publication-empty-term");
@@ -1162,33 +1323,123 @@ function initPublicationSearch(container) {
 
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-    // Searchable text per card: venue, title, authors, abstract, and the paper URL.
-    const entries = Array.from(container.children, (item) => {
-        const fields = Array.from(
-            item.querySelectorAll(".venue-badge, .publication-title, .publication-authors, .abstract-content"),
-            (element) => element.textContent
-        );
-        const paperLink = item.querySelector("a[data-paper-link]");
-        if (paperLink) fields.push(paperLink.getAttribute("href"));
+    // Build structured records for MiniSearch (fuzzy + ranked) alongside plain lowercase text
+    // for exact substring fallback so partial tokens (e.g. arXiv IDs) always match too.
+    const entries = Array.from(container.children, (item, index) => {
+        const venue = item.querySelector(".venue-badge")?.textContent.trim() || "";
+        const title = item.querySelector(".publication-title")?.textContent.trim() || "";
+        const authors = item.querySelector(".publication-authors")?.textContent.trim() || "";
+        const abstract = item.querySelector(".abstract-content")?.textContent.trim() || "";
+        const paperUrl = item.querySelector("a[data-paper-link]")?.getAttribute("href") || "";
 
-        return { item, text: fields.join("\n").toLowerCase() };
+        return {
+            id: index,
+            item,
+            venue,
+            title,
+            authors,
+            abstract,
+            paperUrl,
+            text: [venue, title, authors, abstract, paperUrl].join("\n").toLowerCase()
+        };
     });
 
-    function filterPublications(fromUserInput = false) {
-        const rawValue = input.value;
-        const trimmed = rawValue.trim();
-        const tokens = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
-        let matchCount = 0;
+    const entryById = new Map(entries.map((entry) => [entry.id, entry]));
 
-        for (const { item, text } of entries) {
-            const isMatch = tokens.every((token) => text.includes(token));
-            item.hidden = !isMatch;
-            if (!isMatch) {
-                const video = item.querySelector("video");
-                if (video && !video.paused) video.pause();
-            }
-            if (isMatch) matchCount++;
+    const searchIndex = new MiniSearch({
+        fields: ["title", "venue", "authors", "abstract", "paperUrl"],
+        storeFields: [],
+        searchOptions: {
+            boost: { title: 4, venue: 2.5, authors: 2, abstract: 1, paperUrl: 0.5 },
+            prefix: true,
+            fuzzy: (term) => (term.length >= 4 ? 0.2 : false),
+            combineWith: "AND"
         }
+    });
+    searchIndex.addAll(entries);
+
+    let activeTransition = null;
+    let lastVisibleSignature = entries.map((entry) => entry.id).join(",");
+
+    function clearViewTransitionNames() {
+        for (const entry of entries) {
+            entry.item.style.removeProperty("view-transition-name");
+        }
+        sectionNav?.style.removeProperty("view-transition-name");
+        field?.style.removeProperty("view-transition-name");
+    }
+
+    function syncQueryParam(trimmed) {
+        const url = new URL(window.location.href);
+        if (trimmed) {
+            url.searchParams.set("q", trimmed);
+        } else {
+            url.searchParams.delete("q");
+        }
+        const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+        const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        if (nextUrl !== currentUrl) {
+            window.history.replaceState(null, "", nextUrl);
+        }
+    }
+
+    function computeMatchedIds(trimmed) {
+        if (!trimmed) {
+            return entries.map((entry) => entry.id);
+        }
+
+        const tokens = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
+        const rankedResults = searchIndex.search(trimmed);
+        const matchedIds = [];
+        const seen = new Set();
+
+        for (const result of rankedResults) {
+            if (!seen.has(result.id)) {
+                seen.add(result.id);
+                matchedIds.push(result.id);
+            }
+        }
+
+        // Preserve exact substring recall (e.g. partial words or punctuation-heavy terms) after ranked hits.
+        for (const entry of entries) {
+            if (!seen.has(entry.id) && tokens.every((token) => entry.text.includes(token))) {
+                seen.add(entry.id);
+                matchedIds.push(entry.id);
+            }
+        }
+
+        return matchedIds;
+    }
+
+    function applyFilterDom(matchedIds, rawValue, trimmed) {
+        const matchedSet = new Set(matchedIds);
+        const desiredOrder = [
+            ...matchedIds.map((id) => entryById.get(id)).filter(Boolean),
+            ...entries.filter((entry) => !matchedSet.has(entry.id))
+        ];
+
+        // Only reposition nodes whose order actually changed so playing <video> elements stay uninterrupted.
+        desiredOrder.forEach((entry, targetIndex) => {
+            const isMatch = matchedSet.has(entry.id);
+            entry.item.hidden = !isMatch;
+            const video = entry.item.querySelector("video");
+            if (!isMatch && video && !video.paused) {
+                video.pause();
+            }
+
+            const currentAtIndex = container.children[targetIndex];
+            if (currentAtIndex !== entry.item) {
+                const wasPlaying = Boolean(isMatch && video && !video.paused);
+                if (typeof container.moveBefore === "function") {
+                    container.moveBefore(entry.item, currentAtIndex || null);
+                } else {
+                    container.insertBefore(entry.item, currentAtIndex || null);
+                }
+                if (wasPlaying && video.paused && !reducedMotionQuery.matches) {
+                    video.play().catch(() => {});
+                }
+            }
+        });
 
         field?.classList.toggle("has-query", rawValue !== "");
 
@@ -1197,40 +1448,96 @@ function initPublicationSearch(container) {
         }
 
         if (status) {
-            status.textContent = tokens.length > 0 ? `${matchCount} of ${entries.length} publications shown` : "";
+            status.textContent = trimmed ? `${matchedIds.length} of ${entries.length} publications shown` : "";
         }
 
         if (emptyState) {
-            emptyState.hidden = matchCount > 0;
+            emptyState.hidden = matchedIds.length > 0;
             if (emptyTerm) emptyTerm.textContent = trimmed;
         }
+    }
 
-        // Wait a frame so browser scroll-clamping after hiding cards has settled, then keep
-        // filtered results and the Publications header cleanly framed below the floating chrome.
-        if (fromUserInput && tokens.length > 0 && field) {
-            requestAnimationFrame(() => {
-                const publicationsSection = document.getElementById("publications");
-                const firstMatch = entries.find((entry) => !entry.item.hidden)?.item;
-                const navClearTop = window.matchMedia("(max-width: 768px)").matches ? 68 : 82;
-                const clearTop = field.getBoundingClientRect().bottom + 16;
+    function keepResultsFramed() {
+        requestAnimationFrame(() => {
+            const publicationsSection = document.getElementById("publications");
+            const firstMatch = container.querySelector(":scope > div:not([hidden])");
+            const navClearTop = window.matchMedia("(max-width: 768px)").matches ? 68 : 82;
+            const clearTop = field.getBoundingClientRect().bottom + 16;
 
-                if (!publicationsSection) return;
-                const secTop = publicationsSection.getBoundingClientRect().top;
-                const firstNearTop = !firstMatch || (firstMatch.getBoundingClientRect().top - secTop) < 160;
-                if (firstNearTop && secTop < navClearTop) {
-                    const targetY = Math.max(0, window.scrollY + secTop - navClearTop);
-                    window.scrollTo({
-                        top: targetY,
-                        behavior: reducedMotionQuery.matches ? "auto" : "smooth"
-                    });
-                } else if (firstMatch && firstMatch.getBoundingClientRect().top < clearTop) {
-                    const targetY = Math.max(0, window.scrollY + firstMatch.getBoundingClientRect().top - clearTop);
-                    window.scrollTo({
-                        top: targetY,
-                        behavior: reducedMotionQuery.matches ? "auto" : "smooth"
-                    });
+            if (!publicationsSection) return;
+            const secTop = publicationsSection.getBoundingClientRect().top;
+            const firstNearTop = !firstMatch || (firstMatch.getBoundingClientRect().top - secTop) < 160;
+            if (firstNearTop && secTop < navClearTop) {
+                const targetY = Math.max(0, window.scrollY + secTop - navClearTop);
+                window.scrollTo({
+                    top: targetY,
+                    behavior: reducedMotionQuery.matches ? "auto" : "smooth"
+                });
+            } else if (firstMatch && firstMatch.getBoundingClientRect().top < clearTop) {
+                const targetY = Math.max(0, window.scrollY + firstMatch.getBoundingClientRect().top - clearTop);
+                window.scrollTo({
+                    top: targetY,
+                    behavior: reducedMotionQuery.matches ? "auto" : "smooth"
+                });
+            }
+        });
+    }
+
+    function filterPublications(fromUserInput = false, updateUrl = true) {
+        const rawValue = input.value;
+        const trimmed = rawValue.trim();
+        const matchedIds = computeMatchedIds(trimmed);
+        const nextSignature = matchedIds.join(",");
+        const listChanged = nextSignature !== lastVisibleSignature;
+        lastVisibleSignature = nextSignature;
+
+        if (updateUrl) {
+            syncQueryParam(trimmed);
+        }
+
+        const useViewTransition =
+            fromUserInput &&
+            listChanged &&
+            typeof document.startViewTransition === "function" &&
+            !reducedMotionQuery.matches;
+
+        if (useViewTransition) {
+            if (activeTransition) {
+                try {
+                    activeTransition.skipTransition();
+                } catch {
+                    // Ignore already-finished transitions.
                 }
+            }
+            clearViewTransitionNames();
+
+            // Assign view-transition-name only to involved cards during the transition so scrolling
+            // at rest incurs zero persistent compositor layer overhead.
+            const nextSet = new Set(matchedIds);
+            for (const entry of entries) {
+                if (!entry.item.hidden || nextSet.has(entry.id)) {
+                    entry.item.style.viewTransitionName = `pub-card-${entry.id}`;
+                }
+            }
+            if (sectionNav) sectionNav.style.viewTransitionName = "site-nav";
+            if (field) field.style.viewTransitionName = "pub-search";
+
+            const transition = document.startViewTransition(() => {
+                applyFilterDom(matchedIds, rawValue, trimmed);
             });
+            activeTransition = transition;
+
+            transition.finished.finally(() => {
+                if (activeTransition !== transition) return;
+                activeTransition = null;
+                clearViewTransitionNames();
+            });
+        } else {
+            applyFilterDom(matchedIds, rawValue, trimmed);
+        }
+
+        if (fromUserInput && trimmed && field) {
+            keepResultsFramed();
         }
     }
 
@@ -1264,6 +1571,7 @@ function initPublicationSearch(container) {
     // Quick keyboard shortcut: pressing "/" jumps cleanly to publication search.
     document.addEventListener("keydown", (event) => {
         if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+        if (document.querySelector("dialog[open]")) return;
         const active = document.activeElement;
         if (active && (active.matches("input, textarea, select") || active.isContentEditable)) return;
 
@@ -1284,8 +1592,25 @@ function initPublicationSearch(container) {
         debounceTimer = setTimeout(() => filterPublications(true), SEARCH_DEBOUNCE_MS);
     });
 
-    // Browsers can restore the field's text on reload or back navigation.
-    if (input.value) filterPublications(false);
+    window.addEventListener("popstate", () => {
+        const param = new URLSearchParams(window.location.search).get("q") || "";
+        if (input.value !== param) {
+            input.value = param;
+            filterPublications(false, false);
+        }
+    });
+
+    // Support shareable ?q= links as well as browser-restored input text on reload/back.
+    const initialQuery = new URLSearchParams(window.location.search).get("q");
+    if (initialQuery) {
+        input.value = initialQuery;
+        filterPublications(false, false);
+        requestAnimationFrame(() => {
+            document.getElementById("publications")?.scrollIntoView({ behavior: "auto" });
+        });
+    } else if (input.value) {
+        filterPublications(false, false);
+    }
 }
 
 function initFooterYear() {

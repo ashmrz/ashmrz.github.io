@@ -6,6 +6,8 @@
 node_modules/
 dist/
 .vite/
+playwright-report/
+test-results/
 
 # Operating-system metadata
 .DS_Store

@@ -3,7 +3,7 @@
  * The browser script only adds behavior (search, abstract toggles, lazy media) on top of this markup.
  */
 import { renderIcon } from "./icons.mjs";
-import { getPosterPath, isVideo } from "./site-content.mjs";
+import { getAv1Path, getPosterPath, isVideo } from "./site-content.mjs";
 
 const HIGHLIGHTED_AUTHOR = "Ashkan Mirzaei";
 const PAPER_URL_PATTERNS = [/^https?:\/\/(www\.)?arxiv\.org\//i, /\.pdf(?:[?#].*)?$/i];
@@ -39,7 +39,7 @@ function renderMedia(paper) {
     const hasMedia = typeof paper.media === "string" && paper.media.trim() !== "";
 
     if (!hasMedia) {
-        return `<div class="media-placeholder"><div class="media-placeholder-icon-container">${renderIcon("image", "media-icon")}</div></div>`;
+        return `<div class="media-container-custom"><div class="media-placeholder"><div class="media-placeholder-icon-container">${renderIcon("image", "media-icon")}</div></div></div>`;
     }
 
     const source = escapeHtml(paper.media);
@@ -47,23 +47,26 @@ function renderMedia(paper) {
     let media;
 
     if (isVideo(paper.media)) {
-        // The browser script assigns the poster and source as the video approaches the viewport.
+        // The browser script assigns the poster and AV1/H.264 sources as the video approaches the viewport.
+        const av1 = getAv1Path(paper);
+        const av1Attribute = av1 ? ` data-src-av1="${escapeHtml(av1)}"` : "";
         const poster = getPosterPath(paper);
         const posterAttribute = poster ? ` data-poster="${escapeHtml(poster)}"` : "";
-        media = `<video class="video-media lazy-video" data-src="${source}"${posterAttribute} muted playsinline loop preload="none" aria-label="${title} preview"></video>`;
+        media = `<video class="video-media lazy-video" data-src="${source}"${av1Attribute}${posterAttribute} muted playsinline loop preload="none" aria-label="${title} preview"></video>`;
     } else {
         media = `<img class="image-media" src="${source}" alt="${title} Preview" loading="lazy" decoding="async">`;
     }
 
+    let content = media;
     if (Array.isArray(paper.media_labels) && paper.media_labels.length === 4) {
         const labels = paper.media_labels
             .map((label) => `<div class="media-composite-label-cell"><span>${escapeHtml(label)}</span></div>`)
             .join("");
 
-        return `<div class="media-composite">${media}<div class="media-composite-label-grid" aria-hidden="true">${labels}</div></div>`;
+        content = `<div class="media-composite">${media}<div class="media-composite-label-grid" aria-hidden="true">${labels}</div></div>`;
     }
 
-    return media;
+    return `<div class="media-container-custom media-container-interactive" data-lightbox-trigger role="button" tabindex="0" aria-label="Expand preview: ${title}">${content}<span class="media-expand-hint" aria-hidden="true">${renderIcon("expand")}</span></div>`;
 }
 
 function renderLinks(paper) {
@@ -103,11 +106,11 @@ function renderAbstract(paper, index) {
 function renderPublication(paper, index) {
     const cardClass = ["publication-card", "publication-card-custom", paper.abstract ? "pointer" : ""].filter(Boolean).join(" ");
 
-    return `<div class="w-full">
+    return `<div class="w-full" data-pub-index="${index}">
         <div class="${cardClass}" id="publication-${index}">
             <div class="publication-layout">
                 <div class="publication-media-column">
-                    <div class="media-container-custom">${renderMedia(paper)}</div>
+                    ${renderMedia(paper)}
                 </div>
                 <div class="publication-content-column">
                     <div class="publication-body-custom">

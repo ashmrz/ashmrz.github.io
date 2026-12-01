@@ -2,6 +2,7 @@
  * Shared access to the site content data. Used by the Vite build, the content validator,
  * and the production artifact verifier so they agree on what the site references.
  */
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,12 +58,26 @@ export function getPosterPath(paper) {
     return `/media/paper_posters/${videoName}.webp`;
 }
 
+/**
+ * Returns the AV1 preview path when a matching file exists under `/media/paper_videos/av1/`.
+ * Keeps H.264 as an automatic fallback when a paper only provides the H.264 preview.
+ */
+export function getAv1Path(paper) {
+    if (!isVideo(paper.media)) return null;
+
+    const videoName = path.posix.basename(paper.media, path.posix.extname(paper.media));
+    const relativePath = `/media/paper_videos/av1/${videoName}.mp4`;
+    return existsSync(path.join(repositoryRoot, relativePath.slice(1))) ? relativePath : null;
+}
+
 /** Lists every root-relative media file the production site needs, without duplicates. */
 export function collectProductionMedia({ papers, experience }) {
     const assets = new Set(PROFILE_ASSETS);
 
     for (const paper of papers) {
         if (paper.media) assets.add(paper.media);
+        const av1 = getAv1Path(paper);
+        if (av1) assets.add(av1);
         const poster = getPosterPath(paper);
         if (poster) assets.add(poster);
     }

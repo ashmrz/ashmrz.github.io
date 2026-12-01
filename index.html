@@ -208,5 +208,20 @@
             </div>
         </footer>
     </div>
+
+    <!-- Full-resolution preview lightbox (native top-layer <dialog>) -->
+    <dialog id="media-lightbox" class="media-lightbox" aria-labelledby="lightbox-title">
+        <div class="lightbox-surface">
+            <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close preview"><!--@icon:xmark--></button>
+            <div class="lightbox-stage" id="lightbox-stage"></div>
+            <div class="lightbox-meta">
+                <div class="lightbox-meta-text">
+                    <span id="lightbox-venue" class="lightbox-venue"></span>
+                    <h3 id="lightbox-title" class="lightbox-title"></h3>
+                </div>
+                <div id="lightbox-links" class="lightbox-links"></div>
+            </div>
+        </div>
+    </dialog>
 </body>
 </html>

@@ -5,7 +5,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { PROFILE_ASSETS, SOURCE_MEDIA_DIRECTORIES, collectProductionMedia, getPosterPath, isVideo, loadContent, repositoryRoot } from "./site-content.mjs";
+import { PROFILE_ASSETS, SOURCE_MEDIA_DIRECTORIES, collectProductionMedia, getAv1Path, getPosterPath, isVideo, loadContent, repositoryRoot } from "./site-content.mjs";
 
 const publicRoot = path.join(repositoryRoot, "public");
 const problems = [];
@@ -62,6 +62,7 @@ function validatePapers(papers) {
         }
 
         validateAsset(paper.media, `${location} media`);
+        validateAsset(getAv1Path(paper), `${location} av1`);
         validateAsset(getPosterPath(paper), `${location} poster`);
         validateHttpsUrl(paper.url, `${location} url`);
         validateHttpsUrl(paper.paper, `${location} paper`);
