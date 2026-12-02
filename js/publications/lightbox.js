@@ -3,6 +3,8 @@ import { attachVideoSources } from "./video.js";
 
 const SWIPE_THRESHOLD_PX = 48;
 const VIEW_TRANSITION_NAME = "lightbox-hero";
+const VIEW_TRANSITION_START_TIMEOUT_MS = 300;
+const VIEW_TRANSITION_FINISH_TIMEOUT_MS = 800;
 
 function canUseViewTransition() {
     return typeof document.startViewTransition === "function" && !mediaQueries.reducedMotion.matches;
@@ -43,8 +45,15 @@ export function initMediaLightbox(container) {
     let activeTrigger = null;
     let pausedInlineVideo = null;
     let transitioningTrigger = null;
+    let activeTransition = null;
+    let activeTransitionId = 0;
+    let viewTransitionStalled = false;
     let touchStartX = 0;
     let touchStartY = 0;
+
+    function canAnimateViewTransition() {
+        return !viewTransitionStalled && canUseViewTransition();
+    }
 
     function clearTransitionNames() {
         stage.style.viewTransitionName = "";
@@ -52,6 +61,82 @@ export function initMediaLightbox(container) {
             transitioningTrigger.style.viewTransitionName = "";
             transitioningTrigger = null;
         }
+    }
+
+    /**
+     * Wraps a lightbox open/close DOM mutation in `document.startViewTransition` with a
+     * watchdog fallback so engines where snapshot capture stalls (for example software-rendered
+     * WebKit on Linux) still open and close the dialog cleanly.
+     */
+    function runViewTransition({ prepare, update }) {
+        if (activeTransition) {
+            try {
+                activeTransition.skipTransition?.();
+            } catch {
+                // Ignore if the previous transition already settled.
+            }
+            activeTransition = null;
+        }
+
+        const transitionId = ++activeTransitionId;
+        let updated = false;
+        let cleanedUp = false;
+        let startWatchdog = 0;
+        let finishWatchdog = 0;
+
+        function finishCleanup() {
+            if (cleanedUp) return;
+            cleanedUp = true;
+            clearTimeout(startWatchdog);
+            clearTimeout(finishWatchdog);
+            if (transitionId !== activeTransitionId) return;
+            activeTransition = null;
+            clearTransitionNames();
+            dialog.classList.remove("is-view-transitioning");
+        }
+
+        function runUpdateOnce(isAnimated) {
+            if (updated) return;
+            updated = true;
+            clearTimeout(startWatchdog);
+            update(isAnimated);
+            if (isAnimated) {
+                finishWatchdog = window.setTimeout(finishCleanup, VIEW_TRANSITION_FINISH_TIMEOUT_MS);
+            }
+        }
+
+        prepare();
+        dialog.classList.add("is-view-transitioning");
+
+        let transition;
+        try {
+            transition = document.startViewTransition(() => {
+                runUpdateOnce(true);
+            });
+        } catch {
+            viewTransitionStalled = true;
+            runUpdateOnce(false);
+            finishCleanup();
+            return;
+        }
+
+        activeTransition = transition;
+
+        startWatchdog = window.setTimeout(() => {
+            if (updated) return;
+            viewTransitionStalled = true;
+            try {
+                transition.skipTransition?.();
+            } catch {
+                // Ignore if the browser already skipped or aborted the transition.
+            }
+            runUpdateOnce(false);
+            finishCleanup();
+        }, VIEW_TRANSITION_START_TIMEOUT_MS);
+
+        transition.updateCallbackDone?.catch(() => {});
+        transition.ready?.catch(() => {});
+        transition.finished?.then(finishCleanup, finishCleanup);
     }
 
     function getVisibleTriggers() {
@@ -207,54 +292,48 @@ export function initMediaLightbox(container) {
         currentIndex = visibleTriggers.indexOf(trigger);
         if (currentIndex === -1) return;
 
-        if (!canUseViewTransition() || dialog.open || !isElementInViewport(trigger)) {
+        if (!canAnimateViewTransition() || dialog.open || !isElementInViewport(trigger)) {
             if (!renderTrigger(trigger)) return;
             if (!dialog.open) dialog.showModal();
             return;
         }
 
-        clearTransitionNames();
-        transitioningTrigger = trigger;
-        trigger.style.viewTransitionName = VIEW_TRANSITION_NAME;
-        dialog.classList.add("is-view-transitioning");
-
-        const transition = document.startViewTransition(() => {
-            trigger.style.viewTransitionName = "";
-            if (!renderTrigger(trigger)) return;
-            stage.style.viewTransitionName = VIEW_TRANSITION_NAME;
-            if (!dialog.open) dialog.showModal();
+        runViewTransition({
+            prepare() {
+                clearTransitionNames();
+                transitioningTrigger = trigger;
+                trigger.style.viewTransitionName = VIEW_TRANSITION_NAME;
+            },
+            update(isAnimated) {
+                trigger.style.viewTransitionName = "";
+                if (!renderTrigger(trigger)) return;
+                if (isAnimated) stage.style.viewTransitionName = VIEW_TRANSITION_NAME;
+                if (!dialog.open) dialog.showModal();
+            }
         });
-
-        transition.finished.finally(() => {
-            clearTransitionNames();
-            dialog.classList.remove("is-view-transitioning");
-        }).catch(() => {});
     }
 
     function closeLightbox() {
         if (!dialog.open) return;
 
         const targetTrigger = activeTrigger && isElementInViewport(activeTrigger) ? activeTrigger : null;
-        if (!canUseViewTransition() || !targetTrigger) {
+        if (!canAnimateViewTransition() || !targetTrigger) {
             dialog.close();
             return;
         }
 
-        clearTransitionNames();
-        transitioningTrigger = targetTrigger;
-        stage.style.viewTransitionName = VIEW_TRANSITION_NAME;
-        dialog.classList.add("is-view-transitioning");
-
-        const transition = document.startViewTransition(() => {
-            stage.style.viewTransitionName = "";
-            targetTrigger.style.viewTransitionName = VIEW_TRANSITION_NAME;
-            dialog.close();
+        runViewTransition({
+            prepare() {
+                clearTransitionNames();
+                transitioningTrigger = targetTrigger;
+                stage.style.viewTransitionName = VIEW_TRANSITION_NAME;
+            },
+            update(isAnimated) {
+                stage.style.viewTransitionName = "";
+                if (isAnimated) targetTrigger.style.viewTransitionName = VIEW_TRANSITION_NAME;
+                dialog.close();
+            }
         });
-
-        transition.finished.finally(() => {
-            clearTransitionNames();
-            dialog.classList.remove("is-view-transitioning");
-        }).catch(() => {});
     }
 
     function stepLightbox(direction) {
@@ -293,7 +372,7 @@ export function initMediaLightbox(container) {
     });
 
     dialog.addEventListener("cancel", (event) => {
-        if (!canUseViewTransition() || !activeTrigger || !isElementInViewport(activeTrigger)) return;
+        if (!canAnimateViewTransition() || !activeTrigger || !isElementInViewport(activeTrigger)) return;
         event.preventDefault();
         closeLightbox();
     });

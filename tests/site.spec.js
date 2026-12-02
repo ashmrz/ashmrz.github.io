@@ -297,6 +297,48 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await expect(dialog).not.toHaveAttribute("open", "");
     });
 
+    test("media lightbox falls back cleanly when View Transitions stall", async ({ page }) => {
+        const pageErrors = [];
+        page.on("pageerror", (error) => pageErrors.push(error.message));
+
+        await page.addInitScript(() => {
+            document.startViewTransition = () => {
+                let rejectReady;
+                let resolveFinished;
+                const ready = new Promise((_, reject) => {
+                    rejectReady = reject;
+                });
+                const finished = new Promise((resolve) => {
+                    resolveFinished = resolve;
+                });
+                return {
+                    ready,
+                    updateCallbackDone: finished,
+                    finished,
+                    skipTransition() {
+                        rejectReady(new DOMException("Skipped", "AbortError"));
+                        resolveFinished();
+                    }
+                };
+            };
+        });
+
+        await page.goto("/");
+
+        const trigger = page.locator("[data-lightbox-trigger]:has(img.image-media)").first();
+        await trigger.scrollIntoViewIfNeeded();
+        await trigger.click();
+
+        const dialog = page.locator("#media-lightbox");
+        await expect(dialog).toHaveAttribute("open", "");
+        await expect(dialog).not.toHaveClass(/is-view-transitioning/);
+        await expect(page.locator("#lightbox-stage")).toHaveJSProperty("style.viewTransitionName", "");
+
+        await page.keyboard.press("Escape");
+        await expect(dialog).not.toHaveAttribute("open", "");
+        expect(pageErrors).toEqual([]);
+    });
+
     test("mobile search pill expands smoothly on focus and blurs when keyboard closes or Enter is pressed", async ({ page, viewport }) => {
         test.skip(!viewport || viewport.width > 600, "Mobile-only layout test");
 
