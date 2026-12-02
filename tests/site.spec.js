@@ -153,45 +153,68 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await expect(visibleCards.first()).toContainText("3DGUT");
     });
 
-    test("searching from deep in the publications list cleanly anchors sparse results without jumping to Education or Home", async ({ page }) => {
+    test("searching anchors the search bar at its top-most sticky position without exposing prior sections", async ({ page, viewport }) => {
         await page.goto("/");
 
-        await page.locator(".publication-card").nth(19).scrollIntoViewIfNeeded();
+        const expectedStickyTop = viewport && viewport.width <= 768 ? 16 : 24;
         const searchInput = page.locator("#publicationSearch");
+        const visibleCards = page.locator("#publications-container > article:not([hidden])");
+
+        await page.locator(".publication-card").nth(19).scrollIntoViewIfNeeded();
         await searchInput.click();
         await searchInput.fill("3dgut");
         await searchInput.press("Enter");
 
-        const visibleCards = page.locator("#publications-container > article:not([hidden])");
         await expect(visibleCards).toHaveCount(1);
 
         const metrics = await page.evaluate(() => {
-            const pubTop = document.getElementById("publications").getBoundingClientRect().top;
-            const searchRect = document.getElementById("search-field").getBoundingClientRect();
+            const field = document.getElementById("search-field");
+            const searchRect = field.getBoundingClientRect();
             const cardRect = document.querySelector("#publications-container > article:not([hidden])").getBoundingClientRect();
             return {
                 scrollY: window.scrollY,
-                pubTop,
                 searchTop: searchRect.top,
+                searchBottom: searchRect.bottom,
+                isStuck: field.classList.contains("is-stuck"),
                 cardTop: cardRect.top,
-                cardBottom: cardRect.bottom,
                 viewportHeight: window.innerHeight
             };
         });
 
         expect(metrics.scrollY).toBeGreaterThan(200);
-        expect(metrics.pubTop).toBeGreaterThanOrEqual(50);
-        expect(metrics.pubTop).toBeLessThanOrEqual(130);
-        expect(metrics.cardTop).toBeGreaterThan(metrics.searchTop);
-        expect(metrics.cardTop).toBeLessThan(metrics.viewportHeight * 0.6);
+        expect(metrics.isStuck).toBe(true);
+        expect(Math.abs(metrics.searchTop - expectedStickyTop)).toBeLessThanOrEqual(2);
+        expect(metrics.cardTop).toBeGreaterThanOrEqual(metrics.searchBottom + 12);
+        expect(metrics.cardTop).toBeLessThan(metrics.viewportHeight * 0.4);
+
+        // Searching when starting at the section heading should also dock the search bar at top.
+        await page.locator("#publication-search-clear-inline").click();
+        await expect(visibleCards).toHaveCount(27);
+        await searchInput.blur();
+        await page.evaluate(() => {
+            const section = document.getElementById("publications");
+            const marginTop = parseFloat(getComputedStyle(section).scrollMarginTop) || 84;
+            window.scrollTo({ top: Math.round(window.scrollY + section.getBoundingClientRect().top - marginTop), behavior: "instant" });
+        });
+        await searchInput.click();
+        await searchInput.fill("3dgut");
+        await searchInput.press("Enter");
+        await expect(visibleCards).toHaveCount(1);
+
+        const dockedFromTop = await page.locator("#search-field").evaluate((el) => ({
+            top: el.getBoundingClientRect().top,
+            isStuck: el.classList.contains("is-stuck")
+        }));
+        expect(dockedFromTop.isStuck).toBe(true);
+        expect(Math.abs(dockedFromTop.top - expectedStickyTop)).toBeLessThanOrEqual(2);
 
         // Focus directly so Playwright does not synthetically center-scroll the collapsing mobile pill.
         await searchInput.focus();
         await searchInput.fill("zzznomatch999");
         await searchInput.press("Enter");
         await expect(page.locator("#publication-empty")).toBeVisible();
-        const emptyPubTop = await page.locator("#publications").evaluate((el) => el.getBoundingClientRect().top);
-        expect(Math.abs(emptyPubTop - metrics.pubTop)).toBeLessThanOrEqual(4);
+        const emptySearchTop = await page.locator("#search-field").evaluate((el) => el.getBoundingClientRect().top);
+        expect(Math.abs(emptySearchTop - expectedStickyTop)).toBeLessThanOrEqual(2);
     });
 
     test("expanding an abstract keeps preview media dimensions unchanged", async ({ page }) => {

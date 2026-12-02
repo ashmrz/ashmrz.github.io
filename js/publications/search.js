@@ -16,6 +16,10 @@ function getViewportSize() {
     };
 }
 
+function getStickyTopPx(field) {
+    return parseFloat(getComputedStyle(field).top) || (mediaQueries.tablet.matches ? 16 : 24);
+}
+
 /**
  * Coordinates the sticky publication search pill: floating elevation, compact phone
  * placeholder, full-width phone focus expansion, scroll-to-blur, and soft-keyboard detection.
@@ -44,7 +48,7 @@ function initStickySearchBar(field, input, { closeNavMenu }) {
 
     function updateStickyElevation() {
         scrollFrameId = 0;
-        const stickyTop = mediaQueries.tablet.matches ? 16 : 24;
+        const stickyTop = getStickyTopPx(field);
         const isStuck = field.getBoundingClientRect().top <= stickyTop + 4 && window.scrollY > 0;
         field.classList.toggle("is-stuck", isStuck);
     }
@@ -160,6 +164,10 @@ function initStickySearchBar(field, input, { closeNavMenu }) {
 
     syncPlaceholder();
     updateStickyElevation();
+
+    return {
+        syncStickyElevation: updateStickyElevation
+    };
 }
 
 function buildPublicationIndex(container) {
@@ -233,9 +241,9 @@ export function initPublicationSearch(container, { closeNavMenu }) {
 
     if (!input) return;
 
-    if (field) {
-        initStickySearchBar(field, input, { closeNavMenu });
-    }
+    const stickyBar = field
+        ? initStickySearchBar(field, input, { closeNavMenu })
+        : { syncStickyElevation() {} };
 
     const { entries, entryById, searchIndex } = buildPublicationIndex(container);
     const activeAnimations = new Set();
@@ -265,10 +273,30 @@ export function initPublicationSearch(container, { closeNavMenu }) {
         ));
     }
 
-    function getPublicationsAnchorY() {
+    /**
+     * Computes the scrollY that docks the sticky search pill in its top-most position
+     * while placing the first matching publication (or empty state) cleanly below it.
+     */
+    function getSearchAnchorY() {
         if (!publicationsSection) return null;
-        const scrollMarginTop = parseFloat(getComputedStyle(publicationsSection).scrollMarginTop) || 84;
-        return Math.max(0, Math.round(window.scrollY + publicationsSection.getBoundingClientRect().top - scrollMarginTop));
+        if (!field) {
+            const scrollMarginTop = parseFloat(getComputedStyle(publicationsSection).scrollMarginTop) || 84;
+            return Math.max(0, Math.round(window.scrollY + publicationsSection.getBoundingClientRect().top - scrollMarginTop));
+        }
+
+        const stickyTop = getStickyTopPx(field);
+        const sectionTop = window.scrollY + publicationsSection.getBoundingClientRect().top;
+        const stickyStartY = sectionTop - stickyTop;
+        const listTop = window.scrollY + container.getBoundingClientRect().top;
+        const resultGap = mediaQueries.tablet.matches ? 16 : 20;
+        const listAlignedY = listTop - (stickyTop + field.offsetHeight + resultGap);
+        return Math.max(0, Math.round(Math.max(stickyStartY, listAlignedY)));
+    }
+
+    function jumpToScrollY(targetY) {
+        window.scrollTo({ top: targetY, behavior: "instant" });
+        stickyBar.syncStickyElevation();
+        window.dispatchEvent(new Event("scroll"));
     }
 
     function findMatches(query) {
@@ -385,8 +413,7 @@ export function initPublicationSearch(container, { closeNavMenu }) {
 
         if (anchorScrollY !== null) {
             // Jump synchronously before paint so the browser never flashes a clamped scroll position.
-            window.scrollTo({ top: anchorScrollY, behavior: "instant" });
-            window.dispatchEvent(new Event("scroll"));
+            jumpToScrollY(anchorScrollY);
         }
 
         if (typeof Element.prototype.animate !== "function") return;
@@ -442,10 +469,15 @@ export function initPublicationSearch(container, { closeNavMenu }) {
         publicationsSection?.classList.toggle("is-searching", trimmedQuery !== "");
 
         let anchorScrollY = null;
-        if (fromUserInput && resultsChanged && publicationsSection) {
-            const sectionAnchor = getPublicationsAnchorY();
-            if (sectionAnchor !== null && window.scrollY > sectionAnchor + 4) {
-                anchorScrollY = sectionAnchor;
+        if (fromUserInput && publicationsSection) {
+            const searchAnchor = getSearchAnchorY();
+            if (searchAnchor !== null) {
+                const shouldAnchor = trimmedQuery !== ""
+                    ? (resultsChanged || window.scrollY < searchAnchor - 4) && Math.abs(window.scrollY - searchAnchor) > 4
+                    : resultsChanged && window.scrollY > searchAnchor + 4;
+                if (shouldAnchor) {
+                    anchorScrollY = searchAnchor;
+                }
             }
         }
 
@@ -455,8 +487,7 @@ export function initPublicationSearch(container, { closeNavMenu }) {
             cancelAnimations();
             updateDom(matchedIds, termsById, rawValue, trimmedQuery);
             if (anchorScrollY !== null) {
-                window.scrollTo({ top: anchorScrollY, behavior: "instant" });
-                window.dispatchEvent(new Event("scroll"));
+                jumpToScrollY(anchorScrollY);
             }
         }
     }
@@ -474,6 +505,18 @@ export function initPublicationSearch(container, { closeNavMenu }) {
     });
     inlineClearButton?.addEventListener("click", clearSearch);
     emptyClearButton?.addEventListener("click", clearSearch);
+
+    // On phones, dock the expanding search pill into the top header slot when tapped above it.
+    input.addEventListener("focus", () => {
+        if (!mediaQueries.phone.matches) return;
+        const searchAnchor = getSearchAnchorY();
+        if (searchAnchor !== null && window.scrollY < searchAnchor - 4) {
+            window.scrollTo({
+                top: searchAnchor,
+                behavior: mediaQueries.reducedMotion.matches ? "instant" : "smooth"
+            });
+        }
+    });
 
     input.addEventListener("input", () => {
         const hasValue = input.value !== "";
@@ -518,7 +561,12 @@ export function initPublicationSearch(container, { closeNavMenu }) {
         input.value = initialQuery;
         applyFilter({ fromUserInput: false, updateUrl: false });
         requestAnimationFrame(() => {
-            publicationsSection?.scrollIntoView({ behavior: "auto" });
+            const anchorY = getSearchAnchorY();
+            if (anchorY !== null) {
+                jumpToScrollY(anchorY);
+            } else {
+                publicationsSection?.scrollIntoView({ behavior: "auto" });
+            }
         });
     } else if (input.value) {
         applyFilter({ fromUserInput: false, updateUrl: false });
