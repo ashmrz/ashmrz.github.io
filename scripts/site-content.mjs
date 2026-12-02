@@ -17,6 +17,12 @@ export const PROFILE_ASSETS = [
     "/media/og-card.png"
 ];
 
+/** University logos referenced directly by the static Education section in index.html. */
+export const EDUCATION_ASSETS = [
+    "/media/logos/uoft.webp",
+    "/media/logos/sharif.svg"
+];
+
 /**
  * Folders for source-quality and intermediate media. They are git-ignored: the files stay
  * on disk for re-encoding but are never tracked, referenced by content, or deployed.
@@ -73,7 +79,7 @@ export function getAv1Path(paper) {
 
 /** Lists every root-relative media file the production site needs, without duplicates. */
 export function collectProductionMedia({ papers, experience }) {
-    const assets = new Set(PROFILE_ASSETS);
+    const assets = new Set([...PROFILE_ASSETS, ...EDUCATION_ASSETS]);
 
     for (const paper of papers) {
         if (paper.media) assets.add(paper.media);

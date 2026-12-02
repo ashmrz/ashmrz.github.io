@@ -5,7 +5,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { PROFILE_ASSETS, SOURCE_MEDIA_DIRECTORIES, collectProductionMedia, getAv1Path, getPosterPath, isVideo, loadContent, repositoryRoot } from "./site-content.mjs";
+import { EDUCATION_ASSETS, PROFILE_ASSETS, SOURCE_MEDIA_DIRECTORIES, collectProductionMedia, getAv1Path, getPosterPath, isVideo, loadContent, repositoryRoot } from "./site-content.mjs";
 
 const publicRoot = path.join(repositoryRoot, "public");
 const problems = [];
@@ -147,6 +147,7 @@ if (Array.isArray(experience)) {
 }
 
 PROFILE_ASSETS.forEach((asset) => validateAsset(asset, "profile asset"));
+EDUCATION_ASSETS.forEach((asset) => validateAsset(asset, "education asset"));
 
 if (Array.isArray(papers) && Array.isArray(experience)) {
     validateMediaDirectory(collectProductionMedia({ papers, experience }));

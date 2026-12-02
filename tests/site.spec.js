@@ -34,18 +34,33 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         const expectedHonors = papersData.filter((paper) => /\([^()]+\)\s*$/.test(paper.venue)).length;
         await expect(page.locator(".publication-card .venue-honor")).toHaveCount(expectedHonors);
 
-        const metrics = await page.evaluate(() => {
+        const metrics = await page.evaluate(async () => {
             const portrait = document.querySelector(".profile-image");
+            const educationLogos = Array.from(document.querySelectorAll(".education-logo"));
+            educationLogos.forEach((logo) => logo.scrollIntoView());
+            await Promise.all(educationLogos.map((logo) => (
+                logo.complete
+                    ? Promise.resolve()
+                    : new Promise((resolve) => {
+                        logo.addEventListener("load", resolve, { once: true });
+                        logo.addEventListener("error", resolve, { once: true });
+                    })
+            )));
+            window.scrollTo(0, 0);
             return {
                 scrollWidth: document.documentElement.scrollWidth,
                 innerWidth: window.innerWidth,
                 portraitLoaded: Boolean(portrait && portrait.complete && portrait.naturalWidth > 0),
+                educationLogoCount: educationLogos.length,
+                educationLogosLoaded: educationLogos.every((logo) => logo.complete && logo.naturalWidth > 0),
                 yearText: document.getElementById("current-year")?.textContent?.trim() || ""
             };
         });
 
         expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth + 1);
         expect(metrics.portraitLoaded).toBe(true);
+        expect(metrics.educationLogoCount).toBe(2);
+        expect(metrics.educationLogosLoaded).toBe(true);
         expect(metrics.yearText).toMatch(/^20\d{2}$/);
         expect(consoleErrors).toEqual([]);
         expect(pageErrors).toEqual([]);
