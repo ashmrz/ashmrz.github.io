@@ -60,15 +60,13 @@
     <link rel="preload" href="/src/fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/src/fonts/poppins-700.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/src/styles.css">
-    <!-- The experience timeline stays hidden until the script has scrolled it to the newest role. -->
+    <!-- Keep the timeline visible without JS; the script reveals it once aligned to the newest role. -->
     <noscript><style>.timeline-shell.is-loading { visibility: visible; }</style></noscript>
     <script type="module" src="/js/script.js"></script>
 </head>
-<body class="min-h-screen">
-    <!-- Subtle animated WebGL mesh gradient; falls back cleanly to CSS body::before. -->
+<body>
     <canvas id="bg-mesh" class="bg-mesh" aria-hidden="true"></canvas>
 
-    <!-- Section navigation: the list is generated from the page sections by js/script.js. -->
     <nav id="section-nav" class="section-nav" aria-label="Page sections">
         <button type="button" id="nav-current" class="nav-current" aria-expanded="false" aria-controls="nav-list">
             <span id="current-section-name">Home</span>
@@ -79,62 +77,56 @@
 
     <div class="site-container">
         <main class="site-main">
-            <!-- Home Section -->
             <section id="home">
-                <div class="flex justify-center">
-                    <div class="w-full">
-                        <div class="profile-card">
-                            <div class="text-center">
-                                <img src="/media/profile.webp" alt="Portrait of Ashkan Mirzaei" class="profile-image mb-3 mx-auto block" width="140" height="140" decoding="async" fetchpriority="high" vite-ignore>
-                                <h1 class="profile-name mb-1">Ashkan Mirzaei</h1>
-                                <p class="profile-focus text-gray-500 mb-1 mt-1">Building World Foundation Models (Cosmos)</p>
-                                <p class="profile-company text-gray-600 mt-0.5">Nvidia</p>
-                            </div>
-                            <div class="social-links">
-                                <a href="mailto:ashkan.m10@gmail.com" class="social-link" title="Email me: ashkan.m10@gmail.com" aria-label="Email Ashkan Mirzaei"><!--@icon:envelope--></a>
-                                <a href="https://www.linkedin.com/in/ashkan-mirzaei-6b9651145/" class="social-link" title="LinkedIn: Ashkan Mirzaei" aria-label="Ashkan Mirzaei on LinkedIn (opens in a new tab)" target="_blank" rel="me noopener noreferrer"><!--@icon:linkedin--></a>
-                                <a href="https://scholar.google.com/citations?user=z8GwuTgAAAAJ&hl=en" class="social-link" title="Google Scholar Profile" aria-label="Ashkan Mirzaei on Google Scholar (opens in a new tab)" target="_blank" rel="me noopener noreferrer"><!--@icon:graduation-cap--></a>
-                                <a href="https://twitter.com/ashmrz10" class="social-link" title="Twitter: @ashmrz10" aria-label="Ashkan Mirzaei on X (opens in a new tab)" target="_blank" rel="me noopener noreferrer"><!--@icon:x-twitter--></a>
-                            </div>
-                            <div class="text-center mt-3">
-                                <p class="text-sm mb-2 text-gray-500 fw-500">When I'm not coding:</p>
-                                <div class="hobby-list" aria-label="Interests outside coding">
-                                    <span class="hobby-tag">skateboarding</span>
-                                    <span class="hobby-tag">bouldering</span>
-                                    <span class="hobby-tag">cooking</span>
-                                    <span class="hobby-tag">coffee</span>
-                                    <span class="hobby-tag">movies</span>
-                                    <span class="hobby-tag">music</span>
-                                </div>
-                            </div>
-                            <!-- Parked internship note. To re-enable, uncomment it and swap the [lightbulb icon]
-                                 marker for the icon slot "@icon:lightbulb icon-amber" (slots cannot sit inside a comment).
-                            <div class="text-center mt-3">
-                                <div class="info-box">
-                                    <p class="text-sm mb-0 text-gray-600 leading-relaxed">
-                                        [lightbulb icon]
-                                        If you are a PhD student with a strong background in computer vision and generative modeling, and are looking for internship opportunities, feel free to reach out!
-                                    </p>
-                                </div>
-                            </div> -->
+                <div class="surface-card profile-card">
+                    <div class="text-center">
+                        <img src="/media/profile.webp" alt="Portrait of Ashkan Mirzaei" class="profile-image mb-3 mx-auto block" width="140" height="140" decoding="async" fetchpriority="high" vite-ignore>
+                        <h1 class="profile-name mb-1">Ashkan Mirzaei</h1>
+                        <p class="profile-focus mb-1 mt-1">Building World Foundation Models (Cosmos)</p>
+                        <p class="profile-company mt-0.5">Nvidia</p>
+                    </div>
+                    <div class="social-links">
+                        <a href="mailto:ashkan.m10@gmail.com" class="social-link" title="Email me: ashkan.m10@gmail.com" aria-label="Email Ashkan Mirzaei"><!--@icon:envelope--></a>
+                        <a href="https://www.linkedin.com/in/ashkan-mirzaei-6b9651145/" class="social-link" title="LinkedIn: Ashkan Mirzaei" aria-label="Ashkan Mirzaei on LinkedIn (opens in a new tab)" target="_blank" rel="me noopener noreferrer"><!--@icon:linkedin--></a>
+                        <a href="https://scholar.google.com/citations?user=z8GwuTgAAAAJ&hl=en" class="social-link" title="Google Scholar Profile" aria-label="Ashkan Mirzaei on Google Scholar (opens in a new tab)" target="_blank" rel="me noopener noreferrer"><!--@icon:graduation-cap--></a>
+                        <a href="https://twitter.com/ashmrz10" class="social-link" title="Twitter: @ashmrz10" aria-label="Ashkan Mirzaei on X (opens in a new tab)" target="_blank" rel="me noopener noreferrer"><!--@icon:x-twitter--></a>
+                    </div>
+                    <div class="text-center mt-3">
+                        <p class="profile-interests-label mb-2">When I'm not coding:</p>
+                        <div class="hobby-list" aria-label="Interests outside coding">
+                            <span class="hobby-tag">skateboarding</span>
+                            <span class="hobby-tag">bouldering</span>
+                            <span class="hobby-tag">cooking</span>
+                            <span class="hobby-tag">coffee</span>
+                            <span class="hobby-tag">movies</span>
+                            <span class="hobby-tag">music</span>
                         </div>
                     </div>
+                    <!-- Parked internship note. To re-enable, uncomment it and replace [lightbulb icon]
+                         with the icon slot "@icon:lightbulb icon-amber" (slots cannot sit inside a comment).
+                    <div class="text-center mt-3">
+                        <div class="info-box">
+                            <p>
+                                [lightbulb icon]
+                                If you are a PhD student with a strong background in computer vision and generative modeling, and are looking for internship opportunities, feel free to reach out!
+                            </p>
+                        </div>
+                    </div> -->
                 </div>
             </section>
-            <!-- Research Section -->
+
             <section id="research">
                 <h2 class="section-title">Research</h2>
-                <div class="publication-card section-card">
-                    <p class="research-copy text-gray-600 mb-0">
+                <div class="surface-card section-card">
+                    <p class="research-copy">
                         I've always been fascinated by creating great visual content. That brought me to neural rendering and Gaussian splatting, and then to mixing them with diffusion and other generative models to create, reconstruct, and edit videos and 3D/4D scenes. Over time, I realized those same ideas are just as useful for another passion of mine, physical AI, since visual simulation helps train and test robots and autonomous systems. Now I'm on the NVIDIA Cosmos team building world foundation models. I did my PhD at the University of Toronto with advisors <a href="https://www.gilitschenski.org/igor/" target="_blank" rel="noopener noreferrer">Igor Gilitschenski</a> and <a href="https://starslab.ca/people/prof-jonathan-kelly/" target="_blank" rel="noopener noreferrer">Jonathan Kelly</a>.
                     </p>
                 </div>
             </section>
-            <!-- Experience Section -->
+
             <section id="experience">
                 <div class="section-heading">
                     <h2 class="section-title">Experience</h2>
-                    <!-- Shown by js/script.js when the timeline overflows; the buttons then stand in for the scrollbar. -->
                     <div class="timeline-controls" id="timeline-controls" hidden>
                         <button type="button" class="timeline-control" data-scroll="-1" aria-controls="timeline-container" aria-label="Show earlier roles"><!--@icon:chevron-left--></button>
                         <button type="button" class="timeline-control" data-scroll="1" aria-controls="timeline-container" aria-label="Show more recent roles"><!--@icon:chevron-right--></button>
@@ -148,35 +140,31 @@
                     </div>
                 </div>
             </section>
-            <!-- Education Section -->
+
             <section id="education">
                 <h2 class="section-title">Education</h2>
                 <div class="grid gap-3">
-                    <div class="w-full">
-                        <div class="education-card publication-card section-card">
-                            <div class="flex flex-col">
-                                <div class="flex flex-col items-start justify-between gap-1 min-[576px]:flex-row min-[576px]:items-center">
-                                    <h3 class="mb-0">University of Toronto</h3>
-                                    <span class="education-time">Sep 2021 - May 2025</span>
-                                </div>
-                                <span class="education-degree">PhD in Computer Science</span>
+                    <article class="surface-card section-card education-card">
+                        <div class="flex flex-col">
+                            <div class="flex flex-col items-start justify-between gap-1 min-[576px]:flex-row min-[576px]:items-center">
+                                <h3 class="mb-0">University of Toronto</h3>
+                                <span class="education-time">Sep 2021 - May 2025</span>
                             </div>
+                            <span class="education-degree">PhD in Computer Science</span>
                         </div>
-                    </div>
-                    <div class="w-full">
-                        <div class="education-card publication-card section-card">
-                            <div class="flex flex-col">
-                                <div class="flex flex-col items-start justify-between gap-1 min-[576px]:flex-row min-[576px]:items-center">
-                                    <h3 class="mb-0">Sharif University of Technology</h3>
-                                    <span class="education-time">Sep 2017 - Jun 2021</span>
-                                </div>
-                                <span class="education-degree">BSc in Computer Engineering</span>
+                    </article>
+                    <article class="surface-card section-card education-card">
+                        <div class="flex flex-col">
+                            <div class="flex flex-col items-start justify-between gap-1 min-[576px]:flex-row min-[576px]:items-center">
+                                <h3 class="mb-0">Sharif University of Technology</h3>
+                                <span class="education-time">Sep 2017 - Jun 2021</span>
                             </div>
+                            <span class="education-degree">BSc in Computer Engineering</span>
                         </div>
-                    </div>
+                    </article>
                 </div>
             </section>
-            <!-- Publications Section -->
+
             <section id="publications" class="publications-section">
                 <div class="publications-header">
                     <h2 class="section-title">Publications</h2>
@@ -194,22 +182,18 @@
                 <div class="grid gap-3 publications-list" id="publications-container">
                     <!--@publications-->
                 </div>
-                <!-- Shown by js/script.js when a search matches nothing. -->
                 <div class="publication-empty" id="publication-empty" hidden>
                     <p>No publications match <q id="publication-empty-term"></q>.</p>
                     <button type="button" class="project-link" id="publication-search-clear">Clear search</button>
                 </div>
             </section>
         </main>
-        <!-- Footer -->
-        <footer class="site-footer w-full">
-            <div class="text-center text-sm">
-                <p class="mb-0">© 2024 - <span id="current-year"><!--@year--></span> Ashkan Mirzaei</p>
-            </div>
+
+        <footer class="site-footer">
+            <p>© 2024 - <span id="current-year"><!--@year--></span> Ashkan Mirzaei</p>
         </footer>
     </div>
 
-    <!-- Full-resolution preview lightbox (native top-layer <dialog>) -->
     <dialog id="media-lightbox" class="media-lightbox" aria-labelledby="lightbox-title">
         <div class="lightbox-surface">
             <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close preview"><!--@icon:xmark--></button>

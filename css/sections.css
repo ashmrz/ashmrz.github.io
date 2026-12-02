@@ -1,0 +1,201 @@
+@layer components {
+    /* Home profile card */
+    .profile-card {
+        border-radius: 28px;
+        padding: 2.15rem 2.5rem;
+    }
+
+    .profile-image {
+        width: 140px;
+        height: 140px;
+        border-radius: 50%;
+        object-fit: cover;
+        box-shadow:
+            0 12px 28px -10px rgba(20, 28, 38, 0.18),
+            0 4px 10px -4px rgba(20, 28, 38, 0.08);
+        transition: transform 0.35s var(--ease-spring), box-shadow 0.3s ease;
+    }
+
+    @media (hover: hover) {
+        .profile-image:hover {
+            transform: scale(1.04);
+            box-shadow:
+                0 16px 34px -10px rgba(20, 28, 38, 0.22),
+                0 6px 14px -4px rgba(20, 28, 38, 0.1);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .profile-image:hover {
+            transform: none;
+        }
+    }
+
+    .profile-name {
+        font-size: var(--type-profile);
+        line-height: 1.1;
+        letter-spacing: -0.03em;
+    }
+
+    .profile-focus {
+        color: var(--text-tertiary);
+        font-size: clamp(0.875rem, 0.84rem + 0.12vw, 0.95rem);
+        font-weight: 500;
+        line-height: 1.5;
+    }
+
+    .profile-company {
+        color: var(--text-secondary);
+        font-size: 0.875rem;
+        line-height: 1.5;
+    }
+
+    .profile-interests-label {
+        color: var(--text-tertiary);
+        font-size: 0.875rem;
+        font-weight: 500;
+    }
+
+    .social-links {
+        display: flex;
+        justify-content: center;
+        gap: 0.5rem;
+        margin-top: 1.15rem;
+    }
+
+    .social-link {
+        width: 40px;
+        height: 40px;
+        aspect-ratio: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--text-secondary);
+        font-size: 1.12rem;
+        text-decoration: none;
+        transition: transform 0.26s var(--ease-spring), background-color 0.2s ease, color 0.2s ease;
+
+        &:active {
+            transform: scale(0.95);
+        }
+    }
+
+    @media (hover: hover) {
+        .social-link:hover {
+            transform: translateY(-1px) scale(1.06);
+            background: rgba(60, 60, 67, 0.06);
+            color: var(--text-primary);
+        }
+    }
+
+    .hobby-list {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 0.15rem 0.35rem;
+        color: var(--text-tertiary);
+        font-size: 0.8rem;
+        font-weight: 400;
+        line-height: 1.5;
+        letter-spacing: 0.005em;
+    }
+
+    .hobby-tag {
+        display: inline-block;
+
+        &:not(:last-child)::after {
+            content: ",";
+        }
+    }
+
+    /* Optional announcement box (currently parked in index.html). */
+    .info-box {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        display: inline-block;
+        max-width: 100%;
+        padding: 1rem 1.5rem;
+        border: 1px solid var(--control-border);
+        border-radius: 14px;
+        background: var(--badge-bg);
+        -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+        backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+        box-shadow: inset 0 1px 0 var(--surface-highlight), 0 4px 12px var(--shadow-sm);
+
+        p {
+            margin: 0;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            line-height: 1.6;
+        }
+    }
+
+    .icon-amber {
+        color: var(--system-orange);
+        margin-right: 0.5rem;
+    }
+
+    /* Research and Education cards */
+    .section-card {
+        padding: 1.2rem var(--space-surface-inline);
+    }
+
+    .research-copy {
+        margin: 0;
+        color: var(--text-secondary);
+        line-height: 1.78;
+        text-align: left;
+        text-wrap: pretty;
+    }
+
+    .education-card {
+        h3 {
+            color: var(--text-primary);
+            font-size: 1.08rem;
+            font-weight: 600;
+            letter-spacing: -0.015em;
+        }
+    }
+
+    .education-degree {
+        color: var(--text-secondary);
+        font-size: 0.95rem;
+        margin-top: 0.15rem;
+    }
+
+    .education-time {
+        color: var(--text-tertiary);
+        font-size: 0.85rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+    }
+
+    @media (width <= 768px) {
+        .profile-card {
+            padding: 1.75rem 1.5rem;
+        }
+
+        .profile-image {
+            width: 120px;
+            height: 120px;
+        }
+
+        .social-links {
+            gap: 0.4rem;
+            margin-top: 0.95rem;
+        }
+
+        .social-link {
+            width: 38px;
+            height: 38px;
+            font-size: 1.06rem;
+        }
+
+        .info-box {
+            padding: 0.875rem 1.25rem;
+        }
+    }
+}

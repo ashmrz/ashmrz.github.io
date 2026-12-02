@@ -1,6 +1,6 @@
 /*
- * Verifies the production build in dist/: every referenced asset is present, the content
- * was rendered into the page, and nothing source-only or CDN-hosted slipped in.
+ * Verifies the production build in dist/: required assets exist, build slots rendered,
+ * source-only or CDN dependencies did not slip in, and critical glass styles survived minification.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -8,6 +8,13 @@ import { SOURCE_MEDIA_DIRECTORIES, collectProductionMedia, loadContent, reposito
 
 const distRoot = path.join(repositoryRoot, "dist");
 const problems = [];
+
+const DISALLOWED_HOSTS = [
+    "cdn.tailwindcss.com",
+    "cdnjs.cloudflare.com/ajax/libs/font-awesome",
+    "fonts.googleapis.com",
+    "fonts.gstatic.com"
+];
 
 function requireFile(relativePath) {
     const absolutePath = path.join(distRoot, relativePath.replace(/^\//, ""));
@@ -22,36 +29,36 @@ function countOccurrences(text, pattern) {
 
 const content = await loadContent();
 
-["index.html", "icons/laptop.png"].forEach(requireFile);
-collectProductionMedia(content).forEach(requireFile);
+for (const file of ["index.html", "icons/laptop.png", ...collectProductionMedia(content)]) {
+    requireFile(file);
+}
 
-["content", ...SOURCE_MEDIA_DIRECTORIES].forEach((relativePath) => {
+for (const relativePath of ["content", ...SOURCE_MEDIA_DIRECTORIES]) {
     if (fs.existsSync(path.join(distRoot, relativePath))) {
         problems.push(`Source-only files leaked into production: ${relativePath}`);
     }
-});
+}
 
 const builtHtmlPath = path.join(distRoot, "index.html");
 if (fs.existsSync(builtHtmlPath)) {
     const builtHtml = fs.readFileSync(builtHtmlPath, "utf8");
 
-    [
-        "cdn.tailwindcss.com",
-        "cdnjs.cloudflare.com/ajax/libs/font-awesome",
-        "fonts.googleapis.com",
-        "fonts.gstatic.com"
-    ].forEach((host) => {
-        if (builtHtml.includes(host)) problems.push(`Runtime build dependency remains in HTML: ${host}`);
-    });
+    for (const host of DISALLOWED_HOSTS) {
+        if (builtHtml.includes(host)) {
+            problems.push(`Runtime CDN dependency remains in HTML: ${host}`);
+        }
+    }
 
-    if (builtHtml.includes("<!--@")) problems.push("An unrendered build slot remains in index.html");
+    if (builtHtml.includes("<!--@")) {
+        problems.push("An unrendered build slot remains in index.html");
+    }
 
-    const publicationCount = countOccurrences(builtHtml, /class="publication-card publication-card-custom/g);
+    const publicationCount = countOccurrences(builtHtml, /<article class="surface-card publication-card/g);
     if (publicationCount !== content.papers.length) {
         problems.push(`Rendered ${publicationCount} publication cards for ${content.papers.length} papers`);
     }
 
-    const experienceCount = countOccurrences(builtHtml, /class="timeline-item"/g);
+    const experienceCount = countOccurrences(builtHtml, /<article class="surface-card timeline-item"/g);
     if (experienceCount !== content.experience.length) {
         problems.push(`Rendered ${experienceCount} timeline items for ${content.experience.length} experience entries`);
     }
@@ -59,11 +66,11 @@ if (fs.existsSync(builtHtmlPath)) {
     const stylesheetPaths = [...builtHtml.matchAll(/<link[^>]+href="([^"]+\.css)"/g)]
         .map((match) => match[1].replace(/^\//, ""));
 
-    stylesheetPaths.forEach((stylesheetPath) => {
+    for (const stylesheetPath of stylesheetPaths) {
         const absolutePath = path.join(distRoot, stylesheetPath);
-        if (!fs.existsSync(absolutePath)) return;
+        if (!fs.existsSync(absolutePath)) continue;
 
-        // Minifiers have dropped one of the two backdrop-filter declarations before; keep both.
+        // CSS minifiers have previously stripped one of the two backdrop-filter declarations.
         const builtCss = fs.readFileSync(absolutePath, "utf8");
         const navGlassRule = [...builtCss.matchAll(/\.nav-list\s*\{([^}]*)\}/g)]
             .map((match) => match[1])
@@ -71,7 +78,7 @@ if (fs.existsSync(builtHtmlPath)) {
 
         if (!navGlassRule) {
             problems.push("Production navigation glass rule is missing");
-            return;
+            continue;
         }
 
         if (!/(?:^|;)\s*backdrop-filter\s*:\s*blur/.test(navGlassRule)) {
@@ -81,11 +88,11 @@ if (fs.existsSync(builtHtmlPath)) {
         if (!/(?:^|;)\s*-webkit-backdrop-filter\s*:\s*blur/.test(navGlassRule)) {
             problems.push("Production navigation glass is missing the WebKit backdrop-filter");
         }
-    });
+    }
 }
 
 if (problems.length > 0) {
-    problems.forEach((problem) => console.error(`- ${problem}`));
+    for (const problem of problems) console.error(`- ${problem}`);
     process.exitCode = 1;
 } else {
     console.log("Production artifact verification passed.");

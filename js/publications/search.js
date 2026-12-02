@@ -1,0 +1,491 @@
+import MiniSearch from "minisearch";
+import { mediaQueries, onMediaChange } from "../media-queries.js";
+
+const SEARCH_DEBOUNCE_MS = 220;
+const KEYBOARD_HEIGHT_DELTA_PX = 140;
+const ORIENTATION_WIDTH_DELTA_PX = 20;
+const FLIP_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+function getViewportSize() {
+    const viewport = window.visualViewport;
+    return {
+        width: viewport ? viewport.width : window.innerWidth,
+        height: viewport ? viewport.height : window.innerHeight
+    };
+}
+
+/**
+ * Coordinates the sticky publication search pill: floating elevation, compact phone
+ * placeholder, full-width phone focus expansion, and blur on soft-keyboard dismissal.
+ */
+function initStickySearchBar(field, input, { closeNavMenu }) {
+    let scrollFrameId = 0;
+
+    const initialSize = getViewportSize();
+    let idleWidth = initialSize.width;
+    let idleHeight = initialSize.height;
+    let focusBaselineWidth = initialSize.width;
+    let focusBaselineHeight = initialSize.height;
+    let minFocusedHeight = initialSize.height;
+    let keyboardOpen = false;
+
+    function syncPlaceholder() {
+        const isCompactPhone = mediaQueries.phone.matches && !document.body.classList.contains("search-mobile-expanded");
+        input.placeholder = isCompactPhone ? "Search" : "Search publications";
+    }
+
+    function setMobileExpanded(expanded) {
+        document.body.classList.toggle("search-mobile-expanded", expanded && mediaQueries.phone.matches);
+        syncPlaceholder();
+    }
+
+    function updateStickyElevation() {
+        scrollFrameId = 0;
+        const stickyTop = mediaQueries.tablet.matches ? 16 : 24;
+        const isStuck = field.getBoundingClientRect().top <= stickyTop + 4 && window.scrollY > 0;
+        field.classList.toggle("is-stuck", isStuck);
+    }
+
+    function scheduleStickyUpdate() {
+        if (scrollFrameId) return;
+        scrollFrameId = requestAnimationFrame(updateStickyElevation);
+    }
+
+    function handleViewportResize() {
+        const { width, height } = getViewportSize();
+
+        if (document.activeElement !== input) {
+            if (Math.abs(width - idleWidth) > ORIENTATION_WIDTH_DELTA_PX) {
+                idleWidth = width;
+                idleHeight = height;
+            } else {
+                idleHeight = Math.max(idleHeight, height);
+            }
+            return;
+        }
+
+        if (!mediaQueries.touchDevice.matches) return;
+
+        // Ignore device rotation instead of treating a width change as keyboard dismissal.
+        if (Math.abs(width - focusBaselineWidth) > ORIENTATION_WIDTH_DELTA_PX) {
+            focusBaselineWidth = width;
+            focusBaselineHeight = height;
+            minFocusedHeight = height;
+            keyboardOpen = false;
+            return;
+        }
+
+        if (height < minFocusedHeight) {
+            minFocusedHeight = height;
+        }
+
+        // Restoring >= 140px of viewport height signals a dismissed virtual keyboard.
+        if (keyboardOpen && height - minFocusedHeight >= KEYBOARD_HEIGHT_DELTA_PX) {
+            keyboardOpen = false;
+            input.blur();
+            return;
+        }
+
+        if (focusBaselineHeight - height >= KEYBOARD_HEIGHT_DELTA_PX) {
+            keyboardOpen = true;
+        }
+    }
+
+    field.addEventListener("pointerdown", (event) => {
+        if (event.target === input || event.target.closest("button")) return;
+        event.preventDefault();
+        input.focus();
+    });
+
+    input.addEventListener("focus", () => {
+        const { width, height } = getViewportSize();
+        focusBaselineWidth = width;
+        focusBaselineHeight = Math.abs(width - idleWidth) <= ORIENTATION_WIDTH_DELTA_PX
+            ? Math.max(height, idleHeight)
+            : height;
+        minFocusedHeight = height;
+        keyboardOpen = focusBaselineHeight - height >= KEYBOARD_HEIGHT_DELTA_PX;
+
+        if (mediaQueries.phone.matches) {
+            closeNavMenu();
+            setMobileExpanded(true);
+        }
+    });
+
+    input.addEventListener("blur", () => {
+        keyboardOpen = false;
+        setMobileExpanded(false);
+    });
+
+    window.visualViewport?.addEventListener("resize", handleViewportResize);
+
+    onMediaChange(mediaQueries.phone, () => {
+        setMobileExpanded(document.activeElement === input);
+        scheduleStickyUpdate();
+    });
+    onMediaChange(mediaQueries.tablet, scheduleStickyUpdate);
+
+    window.addEventListener("scroll", scheduleStickyUpdate, { passive: true });
+    window.addEventListener("resize", () => {
+        scheduleStickyUpdate();
+        handleViewportResize();
+    }, { passive: true });
+
+    syncPlaceholder();
+    updateStickyElevation();
+}
+
+function buildPublicationIndex(container) {
+    const entries = Array.from(container.children, (card, index) => {
+        const venue = card.querySelector(".venue-badge")?.textContent.trim() || "";
+        const title = card.querySelector(".publication-title")?.textContent.trim() || "";
+        const authors = card.querySelector(".publication-authors")?.textContent.trim() || "";
+        const abstract = card.querySelector(".abstract-content")?.textContent.trim() || "";
+        const paperUrl = card.querySelector("a[data-paper-link]")?.getAttribute("href") || "";
+
+        return {
+            id: index,
+            card,
+            venue,
+            title,
+            authors,
+            abstract,
+            paperUrl,
+            searchableText: [venue, title, authors, abstract, paperUrl].join("\n").toLowerCase()
+        };
+    });
+
+    const entryById = new Map(entries.map((entry) => [entry.id, entry]));
+
+    const searchIndex = new MiniSearch({
+        fields: ["title", "venue", "authors", "abstract", "paperUrl"],
+        storeFields: [],
+        searchOptions: {
+            boost: { title: 4, venue: 2.5, authors: 2, abstract: 1, paperUrl: 0.5 },
+            prefix: true,
+            fuzzy: (term) => (term.length >= 4 ? 0.2 : false),
+            combineWith: "AND"
+        }
+    });
+    searchIndex.addAll(entries);
+
+    return { entries, entryById, searchIndex };
+}
+
+function syncQueryParam(query) {
+    const url = new URL(window.location.href);
+    if (query) {
+        url.searchParams.set("q", query);
+    } else {
+        url.searchParams.delete("q");
+    }
+
+    const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) {
+        window.history.replaceState(null, "", nextUrl);
+    }
+}
+
+/**
+ * Wires typo-tolerant ranked publication search with `?q=` URL synchronization,
+ * synchronous pre-paint scroll anchoring, and viewport-scoped FLIP animations.
+ */
+export function initPublicationSearch(container, { closeNavMenu }) {
+    const input = document.getElementById("publicationSearch");
+    const field = document.getElementById("search-field");
+    const statusText = document.getElementById("publication-search-status");
+    const emptyState = document.getElementById("publication-empty");
+    const emptyTerm = document.getElementById("publication-empty-term");
+    const emptyClearButton = document.getElementById("publication-search-clear");
+    const inlineClearButton = document.getElementById("publication-search-clear-inline");
+    const publicationsSection = document.getElementById("publications");
+
+    if (!input) return;
+
+    if (field) {
+        initStickySearchBar(field, input, { closeNavMenu });
+    }
+
+    const { entries, entryById, searchIndex } = buildPublicationIndex(container);
+    const activeAnimations = new Set();
+    let debounceTimerId;
+    let previousSignature = entries.map((entry) => entry.id).join(",");
+
+    function cancelAnimations() {
+        for (const animation of activeAnimations) {
+            animation.cancel();
+        }
+        activeAnimations.clear();
+    }
+
+    function trackAnimation(animation) {
+        activeAnimations.add(animation);
+        animation.finished.finally(() => activeAnimations.delete(animation)).catch(() => {});
+    }
+
+    function animateEntrance(element, delayMs = 0) {
+        if (!element || typeof element.animate !== "function") return;
+        trackAnimation(element.animate(
+            [
+                { opacity: 0, transform: "translateY(10px)" },
+                { opacity: 1, transform: "translateY(0)" }
+            ],
+            { duration: 220, delay: delayMs, easing: FLIP_EASING, fill: "backwards" }
+        ));
+    }
+
+    function getPublicationsAnchorY() {
+        if (!publicationsSection) return null;
+        const scrollMarginTop = parseFloat(getComputedStyle(publicationsSection).scrollMarginTop) || 84;
+        return Math.max(0, Math.round(window.scrollY + publicationsSection.getBoundingClientRect().top - scrollMarginTop));
+    }
+
+    function findMatchingIds(query) {
+        if (!query) {
+            return entries.map((entry) => entry.id);
+        }
+
+        const matchedIds = [];
+        const seen = new Set();
+
+        for (const result of searchIndex.search(query)) {
+            if (!seen.has(result.id)) {
+                seen.add(result.id);
+                matchedIds.push(result.id);
+            }
+        }
+
+        // Append exact substring matches (e.g. arXiv IDs or partial tokens) after ranked hits.
+        const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
+        for (const entry of entries) {
+            if (!seen.has(entry.id) && tokens.every((token) => entry.searchableText.includes(token))) {
+                seen.add(entry.id);
+                matchedIds.push(entry.id);
+            }
+        }
+
+        return matchedIds;
+    }
+
+    function updateDom(matchedIds, rawValue, trimmedQuery) {
+        const matchedSet = new Set(matchedIds);
+        const orderedEntries = [
+            ...matchedIds.map((id) => entryById.get(id)).filter(Boolean),
+            ...entries.filter((entry) => !matchedSet.has(entry.id))
+        ];
+
+        orderedEntries.forEach((entry, targetIndex) => {
+            const isMatch = matchedSet.has(entry.id);
+            entry.card.hidden = !isMatch;
+
+            const video = entry.card.querySelector("video");
+            if (!isMatch && video && !video.paused) {
+                video.pause();
+            }
+
+            // Reorder only cards whose position changed, using moveBefore when available
+            // so playing preview videos keep running without a frame glitch.
+            const currentNode = container.children[targetIndex];
+            if (currentNode !== entry.card) {
+                const wasPlaying = Boolean(isMatch && video && !video.paused);
+                if (typeof container.moveBefore === "function") {
+                    container.moveBefore(entry.card, currentNode || null);
+                } else {
+                    container.insertBefore(entry.card, currentNode || null);
+                }
+                if (wasPlaying && video.paused && !mediaQueries.reducedMotion.matches) {
+                    video.play().catch(() => {});
+                }
+            }
+        });
+
+        field?.classList.toggle("has-query", rawValue !== "");
+        if (inlineClearButton) {
+            inlineClearButton.hidden = rawValue === "";
+        }
+        if (statusText) {
+            statusText.textContent = trimmedQuery ? `${matchedIds.length} of ${entries.length} publications shown` : "";
+        }
+        if (emptyState) {
+            emptyState.hidden = matchedIds.length > 0;
+            if (emptyTerm) emptyTerm.textContent = trimmedQuery;
+        }
+    }
+
+    function animateFilterTransition(matchedIds, rawValue, trimmedQuery, anchorScrollY) {
+        cancelAnimations();
+
+        // Snapshot only cards currently in view so off-screen matches do not fly across the page.
+        const previousTopById = new Map();
+        if (anchorScrollY === null) {
+            const viewportHeight = window.innerHeight;
+            for (const entry of entries) {
+                if (entry.card.hidden) continue;
+                const rect = entry.card.getBoundingClientRect();
+                if (rect.bottom > 0 && rect.top < viewportHeight) {
+                    previousTopById.set(entry.id, rect.top);
+                }
+            }
+        }
+
+        updateDom(matchedIds, rawValue, trimmedQuery);
+
+        if (anchorScrollY !== null) {
+            // Jump synchronously before paint so the browser never flashes a clamped scroll position.
+            window.scrollTo({ top: anchorScrollY, behavior: "instant" });
+            window.dispatchEvent(new Event("scroll"));
+        }
+
+        if (typeof Element.prototype.animate !== "function") return;
+
+        if (matchedIds.length === 0) {
+            animateEntrance(emptyState);
+            return;
+        }
+
+        const viewportHeight = window.innerHeight;
+        let entranceCount = 0;
+
+        for (const id of matchedIds) {
+            const entry = entryById.get(id);
+            if (!entry || entry.card.hidden) continue;
+
+            const rect = entry.card.getBoundingClientRect();
+            if (rect.bottom <= 0 || rect.top >= viewportHeight) continue;
+
+            const previousTop = previousTopById.get(id);
+            if (previousTop === undefined) {
+                animateEntrance(entry.card, Math.min(entranceCount * 24, 96));
+                entranceCount++;
+            } else {
+                const deltaY = previousTop - rect.top;
+                if (Math.abs(deltaY) > 1 && Math.abs(deltaY) < viewportHeight) {
+                    trackAnimation(entry.card.animate(
+                        [
+                            { transform: `translateY(${deltaY}px)` },
+                            { transform: "translateY(0)" }
+                        ],
+                        { duration: 280, easing: FLIP_EASING }
+                    ));
+                }
+            }
+        }
+    }
+
+    function applyFilter({ fromUserInput = false, updateUrl = true } = {}) {
+        const rawValue = input.value;
+        const trimmedQuery = rawValue.trim();
+        const matchedIds = findMatchingIds(trimmedQuery);
+        const signature = matchedIds.join(",");
+        const resultsChanged = signature !== previousSignature;
+        previousSignature = signature;
+
+        if (updateUrl) {
+            syncQueryParam(trimmedQuery);
+        }
+
+        // Preserve at least one viewport below the Publications header while filtering so sparse
+        // or empty results never collapse document height and pull earlier sections into view.
+        publicationsSection?.classList.toggle("is-searching", trimmedQuery !== "");
+
+        let anchorScrollY = null;
+        if (fromUserInput && resultsChanged && publicationsSection) {
+            const sectionAnchor = getPublicationsAnchorY();
+            if (sectionAnchor !== null && window.scrollY > sectionAnchor + 4) {
+                anchorScrollY = sectionAnchor;
+            }
+        }
+
+        if (fromUserInput && resultsChanged && !mediaQueries.reducedMotion.matches) {
+            animateFilterTransition(matchedIds, rawValue, trimmedQuery, anchorScrollY);
+        } else {
+            cancelAnimations();
+            updateDom(matchedIds, rawValue, trimmedQuery);
+            if (anchorScrollY !== null) {
+                window.scrollTo({ top: anchorScrollY, behavior: "instant" });
+                window.dispatchEvent(new Event("scroll"));
+            }
+        }
+    }
+
+    function clearSearch() {
+        clearTimeout(debounceTimerId);
+        input.value = "";
+        applyFilter({ fromUserInput: true });
+        input.focus();
+    }
+
+    // Keep the mobile search pill expanded while tapping the inline clear button.
+    inlineClearButton?.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+    });
+    inlineClearButton?.addEventListener("click", clearSearch);
+    emptyClearButton?.addEventListener("click", clearSearch);
+
+    input.addEventListener("input", () => {
+        const hasValue = input.value !== "";
+        field?.classList.toggle("has-query", hasValue);
+        if (inlineClearButton) inlineClearButton.hidden = !hasValue;
+
+        clearTimeout(debounceTimerId);
+        debounceTimerId = setTimeout(() => applyFilter({ fromUserInput: true }), SEARCH_DEBOUNCE_MS);
+    });
+
+    input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            clearTimeout(debounceTimerId);
+            applyFilter({ fromUserInput: true });
+            if (mediaQueries.touchDevice.matches) {
+                input.blur();
+            }
+            return;
+        }
+
+        if (event.key !== "Escape") return;
+        clearTimeout(debounceTimerId);
+        if (input.value !== "") {
+            input.value = "";
+            applyFilter({ fromUserInput: true });
+        } else {
+            input.blur();
+        }
+    });
+
+    // Pressing "/" jumps directly to publication search unless typing or inside a modal.
+    document.addEventListener("keydown", (event) => {
+        if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+        if (document.querySelector("dialog[open]")) return;
+
+        const active = document.activeElement;
+        if (active && (active.matches("input, textarea, select") || active.isContentEditable)) return;
+
+        event.preventDefault();
+        if (publicationsSection && publicationsSection.getBoundingClientRect().top > window.innerHeight * 0.5) {
+            publicationsSection.scrollIntoView({
+                behavior: mediaQueries.reducedMotion.matches ? "auto" : "smooth"
+            });
+        }
+        input.focus({ preventScroll: true });
+    });
+
+    window.addEventListener("popstate", () => {
+        const query = new URLSearchParams(window.location.search).get("q") || "";
+        if (input.value !== query) {
+            input.value = query;
+            applyFilter({ fromUserInput: false, updateUrl: false });
+        }
+    });
+
+    const initialQuery = new URLSearchParams(window.location.search).get("q");
+    if (initialQuery) {
+        input.value = initialQuery;
+        applyFilter({ fromUserInput: false, updateUrl: false });
+        requestAnimationFrame(() => {
+            publicationsSection?.scrollIntoView({ behavior: "auto" });
+        });
+    } else if (input.value) {
+        applyFilter({ fromUserInput: false, updateUrl: false });
+    }
+}

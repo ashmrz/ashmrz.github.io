@@ -26,7 +26,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await page.goto("/");
         await page.waitForLoadState("networkidle");
 
-        await expect(page.locator(".publication-card-custom")).toHaveCount(papersData.length);
+        await expect(page.locator(".publication-card")).toHaveCount(papersData.length);
         await expect(page.locator(".timeline-item")).toHaveCount(experienceData.length);
 
         const metrics = await page.evaluate(() => {
@@ -102,15 +102,15 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await page.keyboard.press("/");
         await expect(searchInput).toBeFocused();
 
-        // Intentional typo ("gausian") should still match Gaussian papers via MiniSearch fuzzy matching,
-        // and pressing Enter should filter immediately without assigning view-transition-name to glass bars.
+        // Intentional typo ("gausian") should match Gaussian papers via MiniSearch fuzzy matching,
+        // and Enter should filter immediately without assigning view-transition-name to glass bars.
         await searchInput.fill("gausian");
         await searchInput.press("Enter");
         await expect(page).toHaveURL(/\?q=gausian$/);
         const searchVtName = await page.locator("#search-field").evaluate((el) => el.style.viewTransitionName);
         expect(searchVtName).toBe("");
 
-        const visibleCards = page.locator("#publications-container > div:not([hidden])");
+        const visibleCards = page.locator("#publications-container > article:not([hidden])");
         await expect.poll(() => visibleCards.count()).toBeGreaterThan(0);
         expect(await visibleCards.count()).toBeLessThan(papersData.length);
         await expect(page.locator("#publication-search-status")).toContainText(`of ${papersData.length} publications shown`);
@@ -120,7 +120,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await expect(page).not.toHaveURL(/[?&]q=/);
         await expect(visibleCards).toHaveCount(papersData.length);
 
-        const restoredIndices = await page.locator("#publications-container > div").evaluateAll(
+        const restoredIndices = await page.locator("#publications-container > article").evaluateAll(
             (nodes) => nodes.map((node) => Number(node.dataset.pubIndex))
         );
         expect(restoredIndices).toEqual(papersData.map((_, index) => index));
@@ -141,20 +141,19 @@ test.describe("Website smoke, layout, and interaction checks", () => {
     test("searching from deep in the publications list cleanly anchors sparse results without jumping to Education or Home", async ({ page }) => {
         await page.goto("/");
 
-        // Scroll deep down into the publication list (paper #20).
-        await page.locator(".publication-card-custom").nth(19).scrollIntoViewIfNeeded();
+        await page.locator(".publication-card").nth(19).scrollIntoViewIfNeeded();
         const searchInput = page.locator("#publicationSearch");
         await searchInput.click();
         await searchInput.fill("3dgut");
         await searchInput.press("Enter");
 
-        const visibleCards = page.locator("#publications-container > div:not([hidden])");
+        const visibleCards = page.locator("#publications-container > article:not([hidden])");
         await expect(visibleCards).toHaveCount(1);
 
         const metrics = await page.evaluate(() => {
             const pubTop = document.getElementById("publications").getBoundingClientRect().top;
             const searchRect = document.getElementById("search-field").getBoundingClientRect();
-            const cardRect = document.querySelector("#publications-container > div:not([hidden])").getBoundingClientRect();
+            const cardRect = document.querySelector("#publications-container > article:not([hidden])").getBoundingClientRect();
             return {
                 scrollY: window.scrollY,
                 pubTop,
@@ -165,15 +164,14 @@ test.describe("Website smoke, layout, and interaction checks", () => {
             };
         });
 
-        // Publications header + search pill stay framed cleanly near top of viewport, and the matching card is immediately visible.
         expect(metrics.scrollY).toBeGreaterThan(200);
         expect(metrics.pubTop).toBeGreaterThanOrEqual(50);
         expect(metrics.pubTop).toBeLessThanOrEqual(130);
         expect(metrics.cardTop).toBeGreaterThan(metrics.searchTop);
         expect(metrics.cardTop).toBeLessThan(metrics.viewportHeight * 0.6);
 
-        // Refining to zero matches keeps the header and search bar locked in place with zero collapse.
-        await searchInput.click();
+        // Focus directly so Playwright does not synthetically center-scroll the collapsing mobile pill.
+        await searchInput.focus();
         await searchInput.fill("zzznomatch999");
         await searchInput.press("Enter");
         await expect(page.locator("#publication-empty")).toBeVisible();
@@ -184,13 +182,13 @@ test.describe("Website smoke, layout, and interaction checks", () => {
     test("expanding an abstract keeps preview media dimensions unchanged", async ({ page }) => {
         await page.goto("/");
 
-        const firstCard = page.locator(".publication-card-custom.pointer").first();
+        const firstCard = page.locator(".publication-card.is-expandable").first();
         await firstCard.scrollIntoViewIfNeeded();
-        const mediaBox = firstCard.locator(".media-container-custom");
+        const mediaBox = firstCard.locator(".publication-media");
         const beforeHeight = (await mediaBox.boundingBox()).height;
 
         await firstCard.locator(".publication-title").click();
-        await expect(firstCard).toHaveClass(/expanded/);
+        await expect(firstCard).toHaveClass(/is-expanded/);
         await expect(firstCard.locator(".abstract-toggle")).toHaveAttribute("aria-expanded", "true");
 
         const afterHeight = (await mediaBox.boundingBox()).height;
@@ -220,13 +218,13 @@ test.describe("Website smoke, layout, and interaction checks", () => {
 
         const labeledTrigger = page.locator("[data-lightbox-trigger]:has(.media-composite-label-grid)").first();
         await labeledTrigger.scrollIntoViewIfNeeded();
-        const parentCard = labeledTrigger.locator("xpath=ancestor::div[contains(@class, 'publication-card-custom')]");
+        const parentCard = labeledTrigger.locator("xpath=ancestor::article[contains(@class, 'publication-card')]");
 
         await labeledTrigger.click();
 
         const dialog = page.locator("#media-lightbox");
         await expect(dialog).toHaveAttribute("open", "");
-        await expect(parentCard).not.toHaveClass(/expanded/);
+        await expect(parentCard).not.toHaveClass(/is-expanded/);
         await expect(dialog.locator("video.lightbox-video")).toHaveAttribute("controls", "");
         await expect(dialog.locator(".media-composite-label-cell")).toHaveCount(4);
         await expect(dialog.locator("#lightbox-title")).not.toBeEmpty();
@@ -263,13 +261,11 @@ test.describe("Website smoke, layout, and interaction checks", () => {
             return box ? box.width : 0;
         }).toBeGreaterThan(viewport.width - 48);
 
-        // Pressing Enter on a phone submits the search and blurs focus out of the search bar.
         await searchInput.fill("cvpr");
         await searchInput.press("Enter");
         await expect(searchInput).not.toBeFocused();
         await expect(page.locator("body")).not.toHaveClass(/search-mobile-expanded/);
 
-        // Re-focus and simulate a mobile virtual keyboard opening (height shrink) then closing (height restore).
         await searchInput.click();
         await expect(searchInput).toBeFocused();
         await expect(page.locator("body")).toHaveClass(/search-mobile-expanded/);
@@ -292,6 +288,6 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await expect(firstVideo).toHaveAttribute("controls", "");
 
         await page.locator("#publicationSearch").fill("cosmos");
-        await expect(page.locator("#publications-container > div:not([hidden])").first()).toContainText("Cosmos");
+        await expect(page.locator("#publications-container > article:not([hidden])").first()).toContainText("Cosmos");
     });
 });

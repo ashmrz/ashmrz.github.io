@@ -1,0 +1,156 @@
+@layer components {
+    /* Shared frosted surface used across profile, research, education, timeline, and publication cards. */
+    .surface-card {
+        position: relative;
+        overflow: hidden;
+        contain: layout style paint;
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: 24px;
+        -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(125%);
+        backdrop-filter: blur(var(--glass-blur)) saturate(125%);
+        box-shadow:
+            inset 0 1px 0 var(--surface-highlight),
+            0 12px 36px -18px var(--shadow-lg),
+            0 2px 8px var(--shadow-sm);
+        transition:
+            transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+            box-shadow 0.3s ease,
+            border-color 0.3s ease;
+    }
+
+    /* Hairline specular glass border shared by floating controls and content surfaces. */
+    .nav-current::before,
+    .nav-list::before,
+    .search-field::before,
+    .info-box::before,
+    .surface-card::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        padding: 1px;
+        border-radius: inherit;
+        background: var(--specular-rim);
+        filter: drop-shadow(0 0 3px var(--specular-bloom));
+        opacity: var(--specular-opacity);
+        pointer-events: none;
+        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        transition: opacity 0.25s ease;
+    }
+
+    .surface-card::after {
+        opacity: var(--specular-content-opacity);
+        filter: none;
+    }
+
+    .nav-current:hover::before,
+    .search-field:hover::before,
+    .search-field:focus-within::before {
+        opacity: var(--specular-hover-opacity);
+    }
+
+    .publication-card:hover::after,
+    .timeline-item:hover::after {
+        opacity: var(--specular-content-hover-opacity);
+    }
+
+    /*
+     * Chromium Liquid Glass enhancement (js/liquid-glass.js): hide the CSS specular
+     * pseudo-border so the SVG refraction filter draws the crisp edge highlight alone.
+     */
+    .nav-current.has-liquid-glass::before,
+    .nav-list.has-liquid-glass::before,
+    .search-field.has-liquid-glass::before {
+        display: none;
+    }
+
+    .nav-current.has-liquid-glass {
+        background: rgba(255, 255, 255, 0.26);
+        border-color: transparent;
+        box-shadow:
+            0 0 0 0.5px rgba(15, 23, 42, 0.06),
+            0 4px 20px rgba(15, 23, 42, 0.13);
+    }
+
+    @media (hover: hover) {
+        .nav-current.has-liquid-glass:hover {
+            background: rgba(255, 255, 255, 0.36);
+            box-shadow:
+                0 0 0 0.5px rgba(15, 23, 42, 0.08),
+                0 8px 26px rgba(15, 23, 42, 0.16);
+        }
+    }
+
+    .nav-list.has-liquid-glass {
+        background: rgba(255, 255, 255, 0.58);
+        border-color: transparent;
+        box-shadow:
+            0 0 0 0.5px rgba(15, 23, 42, 0.06),
+            0 14px 40px rgba(15, 23, 42, 0.15);
+    }
+
+    .search-field.has-liquid-glass {
+        background: rgba(255, 255, 255, 0.38);
+        border-color: transparent;
+        box-shadow:
+            0 0 0 0.5px rgba(15, 23, 42, 0.06),
+            0 4px 18px rgba(15, 23, 42, 0.11);
+
+        &.is-stuck {
+            background: rgba(255, 255, 255, 0.56);
+            box-shadow:
+                0 0 0 0.5px rgba(15, 23, 42, 0.07),
+                0 6px 24px rgba(15, 23, 42, 0.15);
+        }
+
+        &:focus-within {
+            background: rgba(255, 255, 255, 0.66);
+            border-color: transparent;
+            box-shadow:
+                0 0 0 0.5px rgba(15, 23, 42, 0.08),
+                0 10px 30px rgba(15, 23, 42, 0.18);
+        }
+    }
+
+    @media (hover: hover) {
+        .search-field.has-liquid-glass:hover {
+            background: rgba(255, 255, 255, 0.48);
+            box-shadow:
+                0 0 0 0.5px rgba(15, 23, 42, 0.07),
+                0 6px 22px rgba(15, 23, 42, 0.14);
+        }
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+        .nav-current,
+        .nav-list {
+            background: var(--solid-nav-bg);
+        }
+
+        .surface-card {
+            background: var(--solid-card-bg);
+        }
+
+        .search-field,
+        .search-field.is-stuck,
+        .info-box {
+            background: var(--solid-control-bg);
+        }
+
+        .nav-current,
+        .nav-list,
+        .surface-card,
+        .search-field,
+        .info-box,
+        .media-expand-hint,
+        .lightbox-close,
+        .media-lightbox::backdrop,
+        .media-composite-label-cell span {
+            -webkit-backdrop-filter: none;
+            backdrop-filter: none;
+        }
+    }
+}

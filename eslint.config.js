@@ -1,6 +1,16 @@
 import eslint from "@eslint/js";
 import globals from "globals";
 
+const sharedRules = {
+    eqeqeq: ["error", "always"],
+    "no-duplicate-imports": "error",
+    "no-useless-return": "error",
+    "no-var": "error",
+    "object-shorthand": "error",
+    "prefer-const": "error",
+    "prefer-template": "error"
+};
+
 export default [
     {
         ignores: [
@@ -19,7 +29,8 @@ export default [
             ecmaVersion: "latest",
             sourceType: "module",
             globals: globals.browser
-        }
+        },
+        rules: sharedRules
     },
     {
         files: ["scripts/**/*.mjs", "*.config.js"],
@@ -27,7 +38,8 @@ export default [
             ecmaVersion: "latest",
             sourceType: "module",
             globals: globals.node
-        }
+        },
+        rules: sharedRules
     },
     {
         files: ["tests/**/*.js"],
@@ -38,6 +50,7 @@ export default [
                 ...globals.node,
                 ...globals.browser
             }
-        }
+        },
+        rules: sharedRules
     }
 ];
