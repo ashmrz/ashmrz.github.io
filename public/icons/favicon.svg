@@ -1,18 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
     <style>
-        .bg { fill: #f7f8fb; stroke: rgba(15, 23, 42, 0.12); stroke-width: 1.5; }
-        .accent { fill: #0066cc; }
-        .fg { fill: #1d1d1f; }
+        path { fill: #1d1d1f; }
         @media (prefers-color-scheme: dark) {
-            .bg { fill: #16181f; stroke: rgba(255, 255, 255, 0.14); }
-            .accent { fill: #4da3ff; }
-            .fg { fill: #f5f5f7; }
+            path { fill: #f5f5f7; }
         }
     </style>
-    <rect class="bg" x="2" y="2" width="60" height="60" rx="16"/>
-    <g transform="translate(-1.9 1)">
-        <path class="fg" d="M12.2 44L21.3 20H25.7L34.8 44H30.1L28.1 38.4H18.9L16.9 44H12.2ZM20.2 34.7H26.8L23.5 25.1L20.2 34.7Z"/>
-        <path class="fg" d="M36.6 44V20H41.2L46.1 33.4L51 20H55.6V44H51.4V28.7L47.5 39.2H44.7L40.8 28.7V44H36.6Z"/>
-        <circle class="accent" cx="53.5" cy="14" r="2.6"/>
-    </g>
+    <path d="M4.22 47.36L15.87 16.64H21.5L33.15 47.36H27.14L24.58 40.19H12.8L10.24 47.36H4.22ZM14.46 35.46H22.91L18.69 23.17L14.46 35.46Z"/>
+    <path d="M35.46 47.36V16.64H41.34L47.62 33.79L53.89 16.64H59.78V47.36H54.4V27.78L49.41 41.22H45.82L40.83 27.78V47.36H35.46Z"/>
 </svg>
