@@ -31,6 +31,16 @@
             }
         }
 
+        /* Let same-document View Transitions handle the morph without double-animating CSS scale. */
+        &.is-view-transitioning,
+        &.is-view-transitioning::backdrop {
+            transition: none;
+        }
+
+        &.is-view-transitioning .lightbox-media-frame {
+            animation: none;
+        }
+
         &::backdrop {
             background: rgba(15, 23, 42, 0.56);
             -webkit-backdrop-filter: blur(14px) saturate(130%);
@@ -309,4 +319,18 @@
             font-size: 0.94rem;
         }
     }
+}
+
+/* Shared-element View Transition morph between card preview and lightbox stage. */
+::view-transition-group(lightbox-hero) {
+    animation-duration: 0.3s;
+    animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(lightbox-hero),
+::view-transition-new(lightbox-hero) {
+    height: 100%;
+    object-fit: cover;
+    border-radius: 20px;
+    overflow: hidden;
 }

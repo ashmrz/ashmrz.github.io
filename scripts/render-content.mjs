@@ -72,7 +72,7 @@ function renderMedia(paper) {
         mediaMarkup = `<div class="media-composite">${mediaMarkup}<div class="media-composite-label-grid" aria-hidden="true">${labels}</div></div>`;
     }
 
-    return `<div class="publication-media publication-media--interactive" data-lightbox-trigger role="button" tabindex="0" aria-label="Expand preview: ${title}">${mediaMarkup}<span class="media-expand-hint" aria-hidden="true">${renderIcon("expand")}</span></div>`;
+    return `<div class="publication-media publication-media--interactive" data-lightbox-trigger>${mediaMarkup}<button type="button" class="media-expand-trigger" aria-label="Expand preview: ${title}"><span class="media-expand-hint" aria-hidden="true">${renderIcon("expand")}</span></button></div>`;
 }
 
 function renderLinks(paper) {

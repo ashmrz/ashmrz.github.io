@@ -54,35 +54,46 @@
         }
     }
 
+    /* Native top-layer popover menu anchored to #nav-current with progressive CSS Anchor Positioning. */
     .nav-list {
-        position: relative;
+        position: fixed;
+        inset: auto;
+        top: calc(1.5rem + var(--nav-height, 46px) + 0.5rem + env(safe-area-inset-top, 0px));
+        left: 1.5rem;
         isolation: isolate;
         list-style: none;
         min-width: 174px;
-        margin: 0.5rem 0 0;
+        margin: 0;
         padding: 0.35rem;
         border: 1px solid var(--control-border);
         border-radius: 20px;
         overflow: hidden;
         background: var(--nav-menu-bg);
+        color: var(--text-primary);
         -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
         backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
         box-shadow: inset 0 1px 0 var(--surface-highlight), 0 18px 48px var(--shadow-lg);
         transform-origin: top left;
         opacity: 0;
         transform: translateY(-6px) scale(0.96);
-        pointer-events: none;
-        /* Keep collapsed menu inert to keyboard focus and screen readers after fade-out. */
-        visibility: hidden;
-        transition: opacity 0.22s ease, transform 0.28s var(--ease-spring), visibility 0s linear 0.22s;
+        transition:
+            opacity 0.22s ease,
+            transform 0.28s var(--ease-spring),
+            overlay 0.22s allow-discrete,
+            display 0.22s allow-discrete;
     }
 
+    .nav-list:popover-open,
     .nav-list.is-open {
         opacity: 1;
         transform: translateY(0) scale(1);
-        pointer-events: auto;
-        visibility: visible;
-        transition-delay: 0s;
+    }
+
+    @starting-style {
+        .nav-list:popover-open {
+            opacity: 0;
+            transform: translateY(-6px) scale(0.96);
+        }
     }
 
     .nav-item {
@@ -135,10 +146,28 @@
             font-size: 0.875rem;
         }
 
+        .nav-list {
+            top: calc(1rem + var(--nav-height, 42px) + 0.5rem + env(safe-area-inset-top, 0px));
+            left: 1rem;
+        }
+
         body.search-mobile-expanded .section-nav {
             opacity: 0;
             transform: translateX(-8px) scale(0.96);
             pointer-events: none;
+        }
+    }
+
+    @supports (anchor-name: --a) and (position-anchor: --a) {
+        .nav-current {
+            anchor-name: --section-nav-trigger;
+        }
+
+        .nav-list {
+            position-anchor: --section-nav-trigger;
+            top: calc(anchor(bottom) + 0.5rem);
+            left: anchor(left);
+            position-try-fallbacks: flip-block;
         }
     }
 }

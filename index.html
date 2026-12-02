@@ -7,57 +7,29 @@
     <title>Ashkan Mirzaei</title>
     <meta name="description" content="Ashkan Mirzaei is a Senior Gen AI Research Scientist at NVIDIA working on world foundation models, video generation, and 3D/4D scene reconstruction and editing.">
     <link rel="canonical" href="https://ashmrz.github.io/">
-    <link rel="icon" href="/icons/laptop.png" type="image/png">
+    <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/icons/laptop.png" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180">
     <meta property="og:type" content="profile">
     <meta property="og:url" content="https://ashmrz.github.io/">
     <meta property="og:title" content="Ashkan Mirzaei">
     <meta property="og:description" content="Senior Gen AI Research Scientist at NVIDIA working on world foundation models, video generation, and 3D/4D scene reconstruction and editing.">
-    <meta property="og:image" content="https://ashmrz.github.io/media/profile.webp">
-    <meta property="og:image:width" content="280">
-    <meta property="og:image:height" content="280">
-    <meta property="og:image:alt" content="Portrait of Ashkan Mirzaei">
+    <meta property="og:image" content="https://ashmrz.github.io/media/og-card.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Ashkan Mirzaei — Senior Gen AI Research Scientist at NVIDIA building World Foundation Models">
     <meta property="og:site_name" content="Ashkan Mirzaei">
     <meta property="profile:first_name" content="Ashkan">
     <meta property="profile:last_name" content="Mirzaei">
-    <meta name="twitter:card" content="summary">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Ashkan Mirzaei">
     <meta name="twitter:description" content="Senior Gen AI Research Scientist at NVIDIA working on world foundation models, video generation, and 3D/4D scene reconstruction and editing.">
-    <meta name="twitter:image" content="https://ashmrz.github.io/media/profile.webp">
-    <meta name="twitter:image:alt" content="Portrait of Ashkan Mirzaei">
+    <meta name="twitter:image" content="https://ashmrz.github.io/media/og-card.png">
+    <meta name="twitter:image:alt" content="Ashkan Mirzaei — Senior Gen AI Research Scientist at NVIDIA building World Foundation Models">
     <meta name="twitter:creator" content="@ashmrz10">
-    <script type="application/ld+json">
-        {
-            "@context": "https://schema.org",
-            "@type": "Person",
-            "@id": "https://ashmrz.github.io/#person",
-            "name": "Ashkan Mirzaei",
-            "url": "https://ashmrz.github.io/",
-            "image": "https://ashmrz.github.io/media/profile.webp",
-            "jobTitle": "Senior Gen AI Research Scientist",
-            "worksFor": {
-                "@type": "Organization",
-                "name": "NVIDIA"
-            },
-            "alumniOf": [
-                {
-                    "@type": "CollegeOrUniversity",
-                    "name": "University of Toronto"
-                },
-                {
-                    "@type": "CollegeOrUniversity",
-                    "name": "Sharif University of Technology"
-                }
-            ],
-            "sameAs": [
-                "https://www.linkedin.com/in/ashkan-mirzaei-6b9651145/",
-                "https://scholar.google.com/citations?user=z8GwuTgAAAAJ&hl=en",
-                "https://twitter.com/ashmrz10"
-            ]
-        }
-    </script>
+    <!--@structured-data-->
     <link rel="preload" href="/src/fonts/poppins-400.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/src/fonts/poppins-500.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/src/fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/src/fonts/poppins-700.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/src/styles.css">
     <!-- Keep the timeline visible without JS; the script reveals it once aligned to the newest role. -->
@@ -68,11 +40,11 @@
     <canvas id="bg-mesh" class="bg-mesh" aria-hidden="true"></canvas>
 
     <nav id="section-nav" class="section-nav" aria-label="Page sections">
-        <button type="button" id="nav-current" class="nav-current" aria-expanded="false" aria-controls="nav-list">
+        <button type="button" id="nav-current" class="nav-current" popovertarget="nav-list" aria-expanded="false" aria-controls="nav-list">
             <span id="current-section-name">Home</span>
             <!--@icon:chevron-down ml-2 text-xs -->
         </button>
-        <ul id="nav-list" class="nav-list"></ul>
+        <ul id="nav-list" class="nav-list" popover="auto"></ul>
     </nav>
 
     <div class="site-container">
@@ -138,6 +110,7 @@
                             <!--@experience-->
                         </div>
                     </div>
+                    <div class="timeline-progress" aria-hidden="true"><span class="timeline-progress-bar"></span></div>
                 </div>
             </section>
 
@@ -194,7 +167,7 @@
         </footer>
     </div>
 
-    <dialog id="media-lightbox" class="media-lightbox" aria-labelledby="lightbox-title">
+    <dialog id="media-lightbox" class="media-lightbox" closedby="any" aria-labelledby="lightbox-title">
         <div class="lightbox-surface">
             <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close preview"><!--@icon:xmark--></button>
             <div class="lightbox-viewport">

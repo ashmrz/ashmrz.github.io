@@ -31,10 +31,10 @@ jobs:
       - name: Check and build
         run: npm run check
 
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install Playwright Chromium and WebKit
+        run: npx playwright install --with-deps chromium webkit
 
-      - name: Run E2E smoke and layout tests
+      - name: Run E2E smoke, accessibility, and layout tests
         run: npm run test:e2e
 
       - name: Configure GitHub Pages

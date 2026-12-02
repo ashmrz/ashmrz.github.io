@@ -2,10 +2,28 @@ import { mediaQueries } from "../media-queries.js";
 import { attachVideoSources } from "./video.js";
 
 const SWIPE_THRESHOLD_PX = 48;
+const VIEW_TRANSITION_NAME = "lightbox-hero";
+
+function canUseViewTransition() {
+    return typeof document.startViewTransition === "function" && !mediaQueries.reducedMotion.matches;
+}
+
+function isElementInViewport(element) {
+    const rect = element.getBoundingClientRect();
+    return (
+        rect.width > 0 &&
+        rect.height > 0 &&
+        rect.bottom > 0 &&
+        rect.top < window.innerHeight &&
+        rect.right > 0 &&
+        rect.left < window.innerWidth
+    );
+}
 
 /**
  * Native `<dialog>` lightbox for full-resolution publication video and figure previews,
- * with previous/next reel navigation, keyboard arrows, and touch swipe support.
+ * with shared-element View Transitions, previous/next reel navigation, keyboard arrows,
+ * and touch swipe support.
  */
 export function initMediaLightbox(container) {
     const dialog = document.getElementById("media-lightbox");
@@ -24,8 +42,17 @@ export function initMediaLightbox(container) {
     let currentIndex = -1;
     let activeTrigger = null;
     let pausedInlineVideo = null;
+    let transitioningTrigger = null;
     let touchStartX = 0;
     let touchStartY = 0;
+
+    function clearTransitionNames() {
+        stage.style.viewTransitionName = "";
+        if (transitioningTrigger) {
+            transitioningTrigger.style.viewTransitionName = "";
+            transitioningTrigger = null;
+        }
+    }
 
     function getVisibleTriggers() {
         return Array.from(container.querySelectorAll("[data-lightbox-trigger]"))
@@ -63,6 +90,13 @@ export function initMediaLightbox(container) {
         modalVideo.preload = "auto";
         modalVideo.setAttribute("aria-label", inlineVideo.getAttribute("aria-label") || "Publication video preview");
 
+        // Reserve exact aspect ratio immediately so View Transition snapshots never jump height.
+        if (inlineVideo.videoWidth > 0 && inlineVideo.videoHeight > 0) {
+            modalVideo.style.aspectRatio = `${inlineVideo.videoWidth} / ${inlineVideo.videoHeight}`;
+        } else {
+            modalVideo.style.aspectRatio = "16 / 9";
+        }
+
         const poster = inlineVideo.poster || inlineVideo.dataset.poster;
         if (poster) modalVideo.poster = poster;
 
@@ -75,6 +109,9 @@ export function initMediaLightbox(container) {
         }
 
         modalVideo.addEventListener("loadedmetadata", () => {
+            if (modalVideo.videoWidth > 0 && modalVideo.videoHeight > 0) {
+                modalVideo.style.aspectRatio = `${modalVideo.videoWidth} / ${modalVideo.videoHeight}`;
+            }
             if (resumeTime > 0 && resumeTime < (modalVideo.duration || Infinity)) {
                 try {
                     modalVideo.currentTime = resumeTime;
@@ -170,10 +207,54 @@ export function initMediaLightbox(container) {
         currentIndex = visibleTriggers.indexOf(trigger);
         if (currentIndex === -1) return;
 
-        if (!renderTrigger(trigger)) return;
-        if (!dialog.open) {
-            dialog.showModal();
+        if (!canUseViewTransition() || dialog.open || !isElementInViewport(trigger)) {
+            if (!renderTrigger(trigger)) return;
+            if (!dialog.open) dialog.showModal();
+            return;
         }
+
+        clearTransitionNames();
+        transitioningTrigger = trigger;
+        trigger.style.viewTransitionName = VIEW_TRANSITION_NAME;
+        dialog.classList.add("is-view-transitioning");
+
+        const transition = document.startViewTransition(() => {
+            trigger.style.viewTransitionName = "";
+            if (!renderTrigger(trigger)) return;
+            stage.style.viewTransitionName = VIEW_TRANSITION_NAME;
+            if (!dialog.open) dialog.showModal();
+        });
+
+        transition.finished.finally(() => {
+            clearTransitionNames();
+            dialog.classList.remove("is-view-transitioning");
+        }).catch(() => {});
+    }
+
+    function closeLightbox() {
+        if (!dialog.open) return;
+
+        const targetTrigger = activeTrigger && isElementInViewport(activeTrigger) ? activeTrigger : null;
+        if (!canUseViewTransition() || !targetTrigger) {
+            dialog.close();
+            return;
+        }
+
+        clearTransitionNames();
+        transitioningTrigger = targetTrigger;
+        stage.style.viewTransitionName = VIEW_TRANSITION_NAME;
+        dialog.classList.add("is-view-transitioning");
+
+        const transition = document.startViewTransition(() => {
+            stage.style.viewTransitionName = "";
+            targetTrigger.style.viewTransitionName = VIEW_TRANSITION_NAME;
+            dialog.close();
+        });
+
+        transition.finished.finally(() => {
+            clearTransitionNames();
+            dialog.classList.remove("is-view-transitioning");
+        }).catch(() => {});
     }
 
     function stepLightbox(direction) {
@@ -189,7 +270,8 @@ export function initMediaLightbox(container) {
         resumePausedInlineVideo();
 
         if (activeTrigger) {
-            activeTrigger.focus({ preventScroll: true });
+            const focusTarget = activeTrigger.querySelector(".media-expand-trigger") || activeTrigger;
+            focusTarget.focus({ preventScroll: true });
             activeTrigger = null;
         }
         visibleTriggers = [];
@@ -197,26 +279,23 @@ export function initMediaLightbox(container) {
     }
 
     container.addEventListener("click", (event) => {
-        if (event.target.closest("video[controls]")) return;
+        if (event.target.closest("video[controls]") && !event.target.closest(".media-expand-trigger")) return;
         const trigger = event.target.closest("[data-lightbox-trigger]");
         if (trigger) openLightbox(trigger);
     });
 
-    container.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        const trigger = event.target.closest("[data-lightbox-trigger]");
-        if (!trigger) return;
-
-        event.preventDefault();
-        openLightbox(trigger);
-    });
-
     previousButton?.addEventListener("click", () => stepLightbox(-1));
     nextButton?.addEventListener("click", () => stepLightbox(1));
-    closeButton?.addEventListener("click", () => dialog.close());
+    closeButton?.addEventListener("click", closeLightbox);
 
     dialog.addEventListener("click", (event) => {
-        if (event.target === dialog) dialog.close();
+        if (event.target === dialog) closeLightbox();
+    });
+
+    dialog.addEventListener("cancel", (event) => {
+        if (!canUseViewTransition() || !activeTrigger || !isElementInViewport(activeTrigger)) return;
+        event.preventDefault();
+        closeLightbox();
     });
 
     dialog.addEventListener("keydown", (event) => {

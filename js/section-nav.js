@@ -5,7 +5,7 @@ function getSectionTitle(section) {
 }
 
 /**
- * Populates the floating section disclosure menu from each `<section id="...">`,
+ * Populates the floating section disclosure popover from each `<section id="...">`,
  * publishes its dimensions to CSS (`--nav-right`, `--nav-height`), and keeps the
  * active section indicator aligned with scroll position.
  */
@@ -19,6 +19,8 @@ export function initSectionNav() {
         return { closeMenu() {} };
     }
 
+    const supportsPopover = typeof menuList.showPopover === "function" && menuList.hasAttribute("popover");
+
     function syncNavDimensions() {
         const rect = toggleButton.getBoundingClientRect();
         if (rect.width <= 0) return;
@@ -27,14 +29,22 @@ export function initSectionNav() {
         document.documentElement.style.setProperty("--nav-height", `${Math.round(rect.height)}px`);
     }
 
-    function setMenuOpen(isOpen) {
-        menuList.classList.toggle("is-open", isOpen);
+    function syncExpandedState(isOpen) {
         toggleButton.classList.toggle("is-open", isOpen);
         toggleButton.setAttribute("aria-expanded", String(isOpen));
+        if (!supportsPopover) {
+            menuList.classList.toggle("is-open", isOpen);
+        }
     }
 
     function closeMenu() {
-        setMenuOpen(false);
+        if (supportsPopover) {
+            if (menuList.matches(":popover-open")) {
+                menuList.hidePopover();
+            }
+        } else {
+            syncExpandedState(false);
+        }
     }
 
     const buttonsBySection = new Map();
@@ -55,21 +65,27 @@ export function initSectionNav() {
         buttonsBySection.set(section, button);
     }
 
-    toggleButton.addEventListener("click", () => {
-        setMenuOpen(!menuList.classList.contains("is-open"));
-    });
+    if (supportsPopover) {
+        menuList.addEventListener("toggle", (event) => {
+            syncExpandedState(event.newState === "open");
+        });
+    } else {
+        toggleButton.addEventListener("click", () => {
+            syncExpandedState(!menuList.classList.contains("is-open"));
+        });
 
-    document.addEventListener("click", (event) => {
-        if (!toggleButton.contains(event.target) && !menuList.contains(event.target)) {
+        document.addEventListener("click", (event) => {
+            if (!toggleButton.contains(event.target) && !menuList.contains(event.target)) {
+                closeMenu();
+            }
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key !== "Escape" || !menuList.classList.contains("is-open")) return;
             closeMenu();
-        }
-    });
-
-    document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" || !menuList.classList.contains("is-open")) return;
-        closeMenu();
-        toggleButton.focus();
-    });
+            toggleButton.focus();
+        });
+    }
 
     const resizeObserver = new ResizeObserver(syncNavDimensions);
     resizeObserver.observe(toggleButton);

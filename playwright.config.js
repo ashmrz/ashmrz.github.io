@@ -19,6 +19,13 @@ export default defineConfig({
             }
         },
         {
+            name: "desktop-webkit",
+            use: {
+                ...devices["Desktop Safari"],
+                viewport: { width: 1280, height: 840 }
+            }
+        },
+        {
             name: "mobile",
             use: {
                 ...devices["Pixel 7"],

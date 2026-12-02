@@ -16,10 +16,6 @@
             opacity: 0;
         }
 
-        &.is-positioning .timeline-container {
-            scroll-snap-type: none;
-        }
-
         /* Replace the visible scrollbar with the prev/next buttons once the track overflows. */
         &.has-controls .timeline-container {
             scrollbar-width: none;
@@ -85,8 +81,6 @@
         overflow-x: auto;
         padding: 0;
         overscroll-behavior-x: contain;
-        scroll-padding-inline: var(--timeline-bleed-inline);
-        scroll-snap-type: x proximity;
         scrollbar-width: thin;
         scrollbar-color: var(--scroll-thumb) transparent;
 
@@ -170,7 +164,6 @@
         min-width: 340px;
         min-width: min(340px, calc(100cqi - 3rem - 2 * var(--timeline-bleed-inline)));
         max-width: calc(100cqi - 3rem - 2 * var(--timeline-bleed-inline));
-        scroll-snap-align: start;
 
         h3 {
             margin-bottom: 0.25rem;
@@ -244,6 +237,61 @@
         width: 100%;
         height: 100%;
         object-fit: contain;
+    }
+
+    /* Compositor-only horizontal scroll progress hairline (progressive enhancement). */
+    .timeline-progress {
+        display: none;
+        position: absolute;
+        left: 50%;
+        bottom: 18px;
+        transform: translateX(-50%);
+        width: min(120px, 34%);
+        height: 3px;
+        border-radius: 999px;
+        background: rgba(60, 60, 67, 0.12);
+        overflow: hidden;
+        pointer-events: none;
+    }
+
+    .timeline-progress-bar {
+        display: block;
+        width: 34%;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--accent);
+        opacity: 0.55;
+    }
+
+    @keyframes timeline-scroll-progress {
+        from {
+            transform: translateX(0%);
+        }
+        to {
+            transform: translateX(194%);
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        @supports (animation-timeline: scroll()) and (timeline-scope: --a) {
+            .timeline-shell.has-controls {
+                timeline-scope: --timeline-scroll;
+
+                .timeline-container {
+                    scroll-timeline-name: --timeline-scroll;
+                    scroll-timeline-axis: inline;
+                }
+
+                .timeline-progress {
+                    display: block;
+                }
+
+                .timeline-progress-bar {
+                    animation: timeline-scroll-progress linear both;
+                    animation-timeline: --timeline-scroll;
+                }
+            }
+        }
     }
 
     @media (width <= 768px) {

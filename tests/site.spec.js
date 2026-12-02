@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -91,11 +92,14 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         const lastItem = page.locator(".timeline-item").last();
         await expect(lastItem).toContainText(newestCompany);
 
+        const scroller = page.locator(".timeline-container");
+        await expect.poll(() => scroller.evaluate((el) => getComputedStyle(el).scrollSnapType)).toBe("none");
+
         const prevButton = page.locator(".timeline-control").first();
         if (await prevButton.isVisible()) {
-            const initialScroll = await page.locator(".timeline-container").evaluate((el) => el.scrollLeft);
+            const initialScroll = await scroller.evaluate((el) => el.scrollLeft);
             await prevButton.click();
-            await expect.poll(() => page.locator(".timeline-container").evaluate((el) => el.scrollLeft)).toBeLessThan(initialScroll);
+            await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBeLessThan(initialScroll);
         }
     });
 
@@ -335,5 +339,86 @@ test.describe("Website smoke, layout, and interaction checks", () => {
 
         await page.locator("#publicationSearch").fill("cosmos");
         await expect(page.locator("#publications-container > article:not([hidden])").first()).toContainText("Cosmos");
+    });
+
+    test("respects Save-Data by keeping WebP posters without auto-attaching video streams", async ({ page }) => {
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, "connection", {
+                configurable: true,
+                value: { saveData: true, effectiveType: "4g" }
+            });
+        });
+
+        await page.goto("/");
+
+        const firstVideo = page.locator("#publications-container video").first();
+        await firstVideo.scrollIntoViewIfNeeded();
+        await expect(firstVideo).toHaveClass(/lazy-video/);
+        await expect(firstVideo.locator("source")).toHaveCount(0);
+        await expect(firstVideo).toHaveAttribute("poster", /\/media\/paper_posters\/.+\.webp$/);
+    });
+
+    test("serves valid GEO/SEO discovery files, linked JSON-LD graph, social card, and 404 page", async ({ page, request }) => {
+        await page.goto("/");
+
+        const seoMeta = await page.evaluate(() => {
+            const jsonLd = document.querySelector('script[type="application/ld+json"]')?.textContent || "";
+            const parsed = jsonLd ? JSON.parse(jsonLd) : null;
+            const graph = Array.isArray(parsed?.["@graph"]) ? parsed["@graph"] : [];
+            return {
+                ogImage: document.querySelector('meta[property="og:image"]')?.getAttribute("content"),
+                twitterCard: document.querySelector('meta[name="twitter:card"]')?.getAttribute("content"),
+                articleCount: graph.filter((node) => node["@type"] === "ScholarlyArticle").length,
+                hasSearchAction: graph.some((node) => node["@type"] === "WebSite" && node.potentialAction?.["@type"] === "SearchAction")
+            };
+        });
+
+        expect(seoMeta.ogImage).toBe("https://ashmrz.github.io/media/og-card.png");
+        expect(seoMeta.twitterCard).toBe("summary_large_image");
+        expect(seoMeta.articleCount).toBe(papersData.length);
+        expect(seoMeta.hasSearchAction).toBe(true);
+
+        const [llmsRes, robotsRes, sitemapRes, notFoundRes] = await Promise.all([
+            request.get("/llms.txt"),
+            request.get("/robots.txt"),
+            request.get("/sitemap.xml"),
+            request.get("/404.html")
+        ]);
+
+        expect(llmsRes.ok()).toBe(true);
+        expect(await llmsRes.text()).toContain(`## Publications (${papersData.length})`);
+        expect(robotsRes.ok()).toBe(true);
+        expect(await robotsRes.text()).toContain("Sitemap: https://ashmrz.github.io/sitemap.xml");
+        expect(sitemapRes.ok()).toBe(true);
+        expect(await sitemapRes.text()).toContain("<loc>https://ashmrz.github.io/</loc>");
+        expect(notFoundRes.ok()).toBe(true);
+        expect(await notFoundRes.text()).toContain("Page not found");
+    });
+
+    test("passes automated WCAG 2.1/2.2 AA accessibility checks across page, nav popover, and lightbox", async ({ page }) => {
+        await page.goto("/");
+        await page.waitForLoadState("networkidle");
+
+        const initialAudit = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+            .analyze();
+        expect(initialAudit.violations).toEqual([]);
+
+        await page.locator("#nav-current").click();
+        await expect(page.locator("#nav-list")).toBeVisible();
+        const popoverAudit = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+            .analyze();
+        expect(popoverAudit.violations).toEqual([]);
+        await page.keyboard.press("Escape");
+
+        const imageTrigger = page.locator("[data-lightbox-trigger]:has(img.image-media)").first();
+        await imageTrigger.scrollIntoViewIfNeeded();
+        await imageTrigger.click();
+        await expect(page.locator("#media-lightbox")).toHaveAttribute("open", "");
+        const lightboxAudit = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+            .analyze();
+        expect(lightboxAudit.violations).toEqual([]);
     });
 });

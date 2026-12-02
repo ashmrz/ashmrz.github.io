@@ -1,6 +1,7 @@
 /*
  * Verifies the production build in dist/: required assets exist, build slots rendered,
- * source-only or CDN dependencies did not slip in, and critical glass styles survived minification.
+ * structured data and GEO/SEO files are valid, no stray OS/source files or CDN links
+ * leaked in, and critical glass styles survived minification.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -27,9 +28,31 @@ function countOccurrences(text, pattern) {
     return (text.match(pattern) ?? []).length;
 }
 
+function checkNoStrayOsFiles(directory) {
+    if (!fs.existsSync(directory)) return;
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+        const fullPath = path.join(directory, entry.name);
+        if (entry.name === ".DS_Store") {
+            problems.push(`Stray OS metadata file leaked into dist: ${path.relative(distRoot, fullPath)}`);
+        } else if (entry.isDirectory()) {
+            checkNoStrayOsFiles(fullPath);
+        }
+    }
+}
+
 const content = await loadContent();
 
-for (const file of ["index.html", "icons/laptop.png", ...collectProductionMedia(content)]) {
+for (const file of [
+    "index.html",
+    "404.html",
+    "llms.txt",
+    "robots.txt",
+    "sitemap.xml",
+    "icons/favicon.svg",
+    "icons/laptop.png",
+    "icons/apple-touch-icon.png",
+    ...collectProductionMedia(content)
+]) {
     requireFile(file);
 }
 
@@ -38,6 +61,8 @@ for (const relativePath of ["content", ...SOURCE_MEDIA_DIRECTORIES]) {
         problems.push(`Source-only files leaked into production: ${relativePath}`);
     }
 }
+
+checkNoStrayOsFiles(distRoot);
 
 const builtHtmlPath = path.join(distRoot, "index.html");
 if (fs.existsSync(builtHtmlPath)) {
@@ -61,6 +86,28 @@ if (fs.existsSync(builtHtmlPath)) {
     const experienceCount = countOccurrences(builtHtml, /<article class="surface-card timeline-item"/g);
     if (experienceCount !== content.experience.length) {
         problems.push(`Rendered ${experienceCount} timeline items for ${content.experience.length} experience entries`);
+    }
+
+    const jsonLdMatch = builtHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+    if (!jsonLdMatch) {
+        problems.push("Missing JSON-LD structured data block in dist/index.html");
+    } else {
+        try {
+            const parsed = JSON.parse(jsonLdMatch[1]);
+            const graph = Array.isArray(parsed["@graph"]) ? parsed["@graph"] : [];
+            const types = new Set(graph.map((node) => node["@type"]));
+            for (const requiredType of ["WebSite", "ProfilePage", "Person", "ItemList", "ScholarlyArticle"]) {
+                if (!types.has(requiredType)) {
+                    problems.push(`Structured data @graph is missing required type: ${requiredType}`);
+                }
+            }
+            const articleCount = graph.filter((node) => node["@type"] === "ScholarlyArticle").length;
+            if (articleCount !== content.papers.length) {
+                problems.push(`Structured data has ${articleCount} ScholarlyArticle nodes for ${content.papers.length} papers`);
+            }
+        } catch (error) {
+            problems.push(`Invalid JSON-LD structured data: ${error.message}`);
+        }
     }
 
     const stylesheetPaths = [...builtHtml.matchAll(/<link[^>]+href="([^"]+\.css)"/g)]
@@ -88,6 +135,30 @@ if (fs.existsSync(builtHtmlPath)) {
         if (!/(?:^|;)\s*-webkit-backdrop-filter\s*:\s*blur/.test(navGlassRule)) {
             problems.push("Production navigation glass is missing the WebKit backdrop-filter");
         }
+    }
+}
+
+const llmsPath = path.join(distRoot, "llms.txt");
+if (fs.existsSync(llmsPath)) {
+    const llmsTxt = fs.readFileSync(llmsPath, "utf8");
+    if (!llmsTxt.includes("# Ashkan Mirzaei") || !llmsTxt.includes(`## Publications (${content.papers.length})`)) {
+        problems.push("Generated llms.txt is missing expected profile or publication sections");
+    }
+}
+
+const robotsPath = path.join(distRoot, "robots.txt");
+if (fs.existsSync(robotsPath)) {
+    const robotsTxt = fs.readFileSync(robotsPath, "utf8");
+    if (!robotsTxt.includes("Sitemap: https://ashmrz.github.io/sitemap.xml")) {
+        problems.push("Generated robots.txt is missing sitemap reference");
+    }
+}
+
+const sitemapPath = path.join(distRoot, "sitemap.xml");
+if (fs.existsSync(sitemapPath)) {
+    const sitemapXml = fs.readFileSync(sitemapPath, "utf8");
+    if (!sitemapXml.includes("<loc>https://ashmrz.github.io/</loc>")) {
+        problems.push("Generated sitemap.xml is missing root site URL");
     }
 }
 

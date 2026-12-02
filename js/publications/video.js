@@ -2,6 +2,11 @@ import { mediaQueries, onMediaChange } from "../media-queries.js";
 
 const AV1_MIME_TYPE = 'video/mp4; codecs="av01.0.05M.08"';
 
+function isDataSaverActive() {
+    const connection = navigator.connection;
+    return Boolean(connection?.saveData || /^(slow-2g|2g)$/.test(connection?.effectiveType || ""));
+}
+
 /** Populates a `<video>` with AV1 first (when present) and H.264 as automatic fallback. */
 export function attachVideoSources(video, h264Src, av1Src) {
     video.replaceChildren();
@@ -23,7 +28,8 @@ export function attachVideoSources(video, h264Src, av1Src) {
 
 /**
  * Lazily loads publication posters and AV1/H.264 video sources as cards near the viewport,
- * crossfading each decoded video smoothly over its WebP poster.
+ * crossfading each decoded video smoothly over its WebP poster. On Save-Data or 2G links,
+ * keeps lightweight WebP posters on cards and defers video download until lightbox open.
  */
 export function initLazyVideos(container) {
     const lazyVideos = container.querySelectorAll("video.lazy-video");
@@ -81,6 +87,8 @@ export function initLazyVideos(container) {
     });
 
     const sourceObserver = new IntersectionObserver((entries, observer) => {
+        if (isDataSaverActive()) return;
+
         for (const { target: video, isIntersecting } of entries) {
             if (!isIntersecting) continue;
 
@@ -100,13 +108,21 @@ export function initLazyVideos(container) {
         threshold: 0.01
     });
 
+    function observePendingVideos() {
+        if (isDataSaverActive()) return;
+        for (const video of container.querySelectorAll("video.lazy-video")) {
+            sourceObserver.observe(video);
+        }
+    }
+
     for (const video of lazyVideos) {
-        sourceObserver.observe(video);
         if (video.dataset.poster) {
             posterObserver.observe(video);
         }
     }
+    observePendingVideos();
 
+    navigator.connection?.addEventListener?.("change", observePendingVideos);
     document.addEventListener("visibilitychange", syncPlayback);
 
     onMediaChange(mediaQueries.reducedMotion, () => {

@@ -93,6 +93,7 @@
 
     a:not(.social-link):not(.project-link) {
         color: var(--accent);
+        text-decoration-line: underline;
         text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
         text-decoration-thickness: 1.5px;
         text-underline-offset: 0.2em;

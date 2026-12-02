@@ -16,19 +16,20 @@
 - `content/papers.json`: publication records rendered in file order.
 - `content/experience.json`: experience timeline records.
 - `scripts/render-content.mjs`: build-time HTML for publication cards and timeline items.
+- `scripts/render-seo.mjs`: build-time Schema.org `@graph` JSON-LD, `/llms.txt`, `/robots.txt`, and `/sitemap.xml` generators.
 - `scripts/icons.mjs`: the inline SVG icon registry.
 - `scripts/site-content.mjs`: shared content loading and the list of media the production site needs.
-- `scripts/validate-content.mjs` and `scripts/verify-dist.mjs`: content validation and production artifact checks.
-- `tests/site.spec.js` and `playwright.config.js`: desktop and mobile Playwright end-to-end tests.
-- `media/`: only the files the site serves: profile images, organization logos, poster frames, and optimized publication previews (`web_optimized/` H.264 and matching `av1/` files). The validator rejects anything else here.
+- `scripts/validate-content.mjs`, `scripts/verify-dist.mjs`, and `scripts/check-links.mjs`: content validation, production artifact verification, and external link checks.
+- `tests/site.spec.js` and `playwright.config.js`: desktop Chromium, desktop WebKit, mobile Playwright E2E, and `@axe-core/playwright` accessibility tests.
+- `media/`: only the files the site serves: profile images, 1200×630 Open Graph social card (`og-card.png`), organization logos, poster frames, and optimized publication previews (`web_optimized/` H.264 and matching `av1/` files). The validator rejects anything else here.
 - `source-media/` and the two master folders under `media/paper_videos/`: git-ignored, local-only homes for source-quality files (see Content conventions).
-- `public/icons/`: the favicon.
+- `public/`: static root assets copied to `dist/` (`404.html` and `icons/` SVG, PNG, and Apple Touch icons).
 - `package.json`, `vite.config.js`, and `eslint.config.js`: local development, linting, validation, and production build configuration.
-- `.github/workflows/pages.yml`: GitHub Pages build, E2E test, and deployment configuration.
+- `.github/workflows/`: pull-request CI (`ci.yml`), GitHub Pages build/test/deploy (`pages.yml`), and monthly external link checks (`link-check.yml`).
 
 ## Build-time rendering
 
-- `vite.config.js` replaces comment slots in `index.html`, both in `npm run dev` and in the production build: `<!--@publications-->`, `<!--@legend-->`, `<!--@experience-->`, `<!--@year-->`, and `<!--@icon:name extra-classes -->`.
+- `vite.config.js` replaces comment slots in `index.html`, both in `npm run dev` and in the production build: `<!--@publications-->`, `<!--@legend-->`, `<!--@experience-->`, `<!--@structured-data-->`, `<!--@year-->`, and `<!--@icon:name extra-classes -->`, and serves/emits `/llms.txt`, `/robots.txt`, and `/sitemap.xml`.
 - Add an icon by registering its outline in `scripts/icons.mjs`, then reference it with an icon slot in `index.html` or with `renderIcon()` in `scripts/render-content.mjs`.
 - Keep a space before the closing `-->` of an icon slot that carries classes, so Tailwind sees each class name. A slot cannot be placed inside another HTML comment.
 - All content values are HTML-escaped when rendered, so the JSON holds plain text rather than markup.

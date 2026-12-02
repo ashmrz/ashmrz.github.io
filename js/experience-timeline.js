@@ -107,8 +107,7 @@ export function initExperienceTimeline() {
         }
     }
 
-    // Pause scroll snapping until fonts and layout settle on the rightmost role.
-    shell.classList.add("is-positioning");
+    // Wait until fonts and layout settle before revealing the track at the rightmost role.
     scrollToNewestRole();
 
     const pageLoaded = document.readyState === "complete"
@@ -120,7 +119,7 @@ export function initExperienceTimeline() {
         requestAnimationFrame(() => {
             requestAnimationFrame(() => {
                 scrollToNewestRole();
-                shell.classList.remove("is-positioning", "is-loading");
+                shell.classList.remove("is-loading");
             });
         });
     });

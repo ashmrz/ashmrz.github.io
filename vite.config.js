@@ -1,27 +1,31 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { renderIcon } from "./scripts/icons.mjs";
 import { renderExperience, renderPublicationLegend, renderPublications } from "./scripts/render-content.mjs";
+import { renderLlmsTxt, renderRobotsTxt, renderSitemapXml, renderStructuredData } from "./scripts/render-seo.mjs";
 import { collectProductionMedia, contentDirectory, loadContent, repositoryRoot } from "./scripts/site-content.mjs";
 
 /*
  * index.html marks build-time content with comment slots:
- *   <!--@publications-->   publication cards from content/papers.json
- *   <!--@legend-->         the note explaining the asterisk in author lists, when one is needed
- *   <!--@experience-->     timeline items from content/experience.json
- *   <!--@year-->           the build year (the browser script keeps it current)
+ *   <!--@publications-->      publication cards from content/papers.json
+ *   <!--@legend-->            the note explaining the asterisk in author lists, when one is needed
+ *   <!--@experience-->        timeline items from content/experience.json
+ *   <!--@structured-data-->   linked Schema.org @graph JSON-LD
+ *   <!--@year-->              the build year (the browser script keeps it current)
  *   <!--@icon:name extra classes-->   an inline SVG icon from scripts/icons.mjs
  */
-const SLOT_PATTERN = /<!--@([a-z]+)(?::([a-z0-9-]+))?((?:\s+[\w-]+)*)\s*-->/g;
+const SLOT_PATTERN = /<!--@([a-z-]+)(?::([a-z0-9-]+))?((?:\s+[\w-]+)*)\s*-->/g;
 
 async function renderSlots(html) {
-    const { papers, experience } = await loadContent();
+    const content = await loadContent();
+    const { papers, experience } = content;
     const slots = {
         publications: () => renderPublications(papers),
         legend: () => renderPublicationLegend(papers),
         experience: () => renderExperience(experience),
+        "structured-data": () => renderStructuredData(content),
         year: () => String(new Date().getFullYear()),
         icon: (name, className) => renderIcon(name, className)
     };
@@ -32,7 +36,15 @@ async function renderSlots(html) {
     });
 }
 
-/** Renders the content slots into index.html, in development and in the production build. */
+function buildGeneratedTextFiles(content) {
+    return {
+        "/llms.txt": { body: renderLlmsTxt(content), type: "text/plain; charset=utf-8" },
+        "/robots.txt": { body: renderRobotsTxt(), type: "text/plain; charset=utf-8" },
+        "/sitemap.xml": { body: renderSitemapXml(), type: "application/xml; charset=utf-8" }
+    };
+}
+
+/** Renders content slots into index.html and serves generated SEO/GEO text endpoints in dev. */
 function renderSiteContent() {
     return {
         name: "render-site-content",
@@ -42,6 +54,24 @@ function renderSiteContent() {
             server.watcher.on("change", (file) => {
                 if (file.startsWith(contentDirectory)) server.ws.send({ type: "full-reload" });
             });
+
+            server.middlewares.use(async (req, res, next) => {
+                const pathname = req.url?.split("?")[0];
+                if (pathname !== "/llms.txt" && pathname !== "/robots.txt" && pathname !== "/sitemap.xml") {
+                    next();
+                    return;
+                }
+
+                try {
+                    const files = buildGeneratedTextFiles(await loadContent());
+                    const entry = files[pathname];
+                    res.statusCode = 200;
+                    res.setHeader("Content-Type", entry.type);
+                    res.end(entry.body);
+                } catch (error) {
+                    next(error);
+                }
+            });
         },
         // Runs after Vite's own HTML handling, so the root-relative /media URLs are left untouched.
         transformIndexHtml(html) {
@@ -50,27 +80,46 @@ function renderSiteContent() {
     };
 }
 
-/** Copies only the media referenced by the content data (plus profile images) into dist/. */
-function copyProductionMedia() {
+async function removeStrayOsFiles(directory) {
+    const entries = await readdir(directory, { withFileTypes: true });
+    await Promise.all(entries.map((entry) => {
+        const fullPath = path.join(directory, entry.name);
+        if (entry.name === ".DS_Store") return rm(fullPath, { force: true });
+        if (entry.isDirectory()) return removeStrayOsFiles(fullPath);
+        return null;
+    }));
+}
+
+/** Copies production media and writes build-time GEO/SEO artifacts into dist/. */
+function emitProductionAssets() {
     return {
-        name: "copy-production-media",
+        name: "emit-production-assets",
         apply: "build",
         async closeBundle() {
-            const assets = collectProductionMedia(await loadContent());
+            const content = await loadContent();
+            const assets = collectProductionMedia(content);
+            const generatedFiles = buildGeneratedTextFiles(content);
+            const distRoot = path.join(repositoryRoot, "dist");
 
-            await Promise.all(assets.map(async (asset) => {
-                const relativePath = asset.replace(/^\//, "");
-                const destinationPath = path.join(repositoryRoot, "dist", relativePath);
-                await mkdir(path.dirname(destinationPath), { recursive: true });
-                await copyFile(path.join(repositoryRoot, relativePath), destinationPath);
-            }));
+            await Promise.all([
+                removeStrayOsFiles(distRoot),
+                ...assets.map(async (asset) => {
+                    const relativePath = asset.replace(/^\//, "");
+                    const destinationPath = path.join(distRoot, relativePath);
+                    await mkdir(path.dirname(destinationPath), { recursive: true });
+                    await copyFile(path.join(repositoryRoot, relativePath), destinationPath);
+                }),
+                ...Object.entries(generatedFiles).map(([route, { body }]) => (
+                    writeFile(path.join(distRoot, route.slice(1)), body, "utf8")
+                ))
+            ]);
         }
     };
 }
 
 export default defineConfig({
     base: "/",
-    plugins: [tailwindcss(), renderSiteContent(), copyProductionMedia()],
+    plugins: [tailwindcss(), renderSiteContent(), emitProductionAssets()],
     build: {
         outDir: "dist",
         sourcemap: false

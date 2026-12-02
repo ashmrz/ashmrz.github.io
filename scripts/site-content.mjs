@@ -10,10 +10,11 @@ import { fileURLToPath } from "node:url";
 export const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const contentDirectory = path.join(repositoryRoot, "content");
 
-/** The portrait referenced by index.html and page metadata, plus its stable PNG fallback. */
+/** Profile portrait, PNG fallback, and 1200x630 Open Graph social card. */
 export const PROFILE_ASSETS = [
     "/media/profile.webp",
-    "/media/profile_280.png"
+    "/media/profile_280.png",
+    "/media/og-card.png"
 ];
 
 /**
