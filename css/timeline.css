@@ -9,7 +9,7 @@
             calc(-1 * var(--timeline-bleed-inline))
             calc(-1 * var(--timeline-bleed-bottom));
         opacity: 1;
-        transition: opacity 0.28s ease;
+        transition: opacity var(--duration-base) ease;
 
         &.is-loading {
             visibility: hidden;
@@ -87,7 +87,7 @@
         &:focus-visible {
             outline: 2px solid var(--focus-ring);
             outline-offset: -4px;
-            border-radius: 20px;
+            border-radius: var(--radius-card);
         }
 
         &::-webkit-scrollbar {
@@ -101,7 +101,7 @@
 
         &::-webkit-scrollbar-thumb {
             background: var(--scroll-thumb);
-            border-radius: 100px;
+            border-radius: var(--radius-pill);
 
             &:hover {
                 background: var(--scroll-thumb-hover);
@@ -112,7 +112,7 @@
     .timeline-controls {
         display: flex;
         flex: none;
-        gap: 0.25rem;
+        gap: var(--space-1);
     }
 
     .timeline-control {
@@ -125,9 +125,12 @@
         border-radius: 50%;
         background: transparent;
         color: var(--text-primary);
-        font-size: 0.88rem;
+        font-size: var(--type-ui);
         cursor: pointer;
-        transition: transform 0.24s var(--ease-spring), background-color 0.2s ease, opacity 0.2s ease;
+        transition:
+            transform var(--duration-base) var(--ease-spring),
+            background-color var(--duration-fast) ease,
+            opacity var(--duration-fast) ease;
 
         &:not([aria-disabled="true"]):active {
             transform: scale(0.92);
@@ -143,13 +146,13 @@
 
     @media (hover: hover) {
         .timeline-control:not([aria-disabled="true"]):hover {
-            background: rgba(60, 60, 67, 0.07);
+            background: var(--surface-hover-tint);
         }
     }
 
     .timeline {
         display: flex;
-        gap: 1.5rem;
+        gap: var(--space-6);
         width: max-content;
         padding: var(--timeline-bleed-top) var(--timeline-bleed-inline) var(--timeline-bleed-bottom);
     }
@@ -158,29 +161,35 @@
         display: flex;
         align-items: center;
         flex: none;
-        padding: var(--space-surface-block) var(--space-surface-inline);
-        border-radius: 20px;
+        padding: var(--space-4) var(--space-card-inline);
+        border-radius: var(--radius-card);
         /* Fallback min-width before container query units leave 3rem for an adjacent peek. */
         min-width: 340px;
         min-width: min(340px, calc(100cqi - 3rem - 2 * var(--timeline-bleed-inline)));
         max-width: calc(100cqi - 3rem - 2 * var(--timeline-bleed-inline));
 
         h3 {
-            margin-bottom: 0.25rem;
+            margin: 0 0 var(--space-1);
             color: var(--text-primary);
+            font-size: var(--type-subtitle);
             font-weight: 600;
-            font-size: 1.1rem;
+            line-height: var(--leading-snug);
+            letter-spacing: var(--tracking-heading);
         }
 
         p {
+            margin: 0 0 var(--space-1);
             color: var(--text-secondary);
-            font-size: 0.95rem;
+            font-size: var(--type-body-sm);
+            line-height: 1.45;
         }
 
         .time-range {
-            font-size: 0.85rem;
+            margin-bottom: 0;
             color: var(--text-tertiary);
+            font-size: var(--type-meta);
             font-weight: 500;
+            line-height: var(--leading-snug);
             font-variant-numeric: tabular-nums;
         }
     }
@@ -188,13 +197,10 @@
     @media (hover: hover) {
         .timeline-item:hover {
             transform: translateY(-3px);
-            box-shadow:
-                inset 0 1px 0 var(--surface-highlight),
-                0 22px 44px -18px var(--shadow-lg),
-                0 8px 18px -10px var(--shadow-md);
+            box-shadow: var(--shadow-card-hover);
 
             .experience-logo-container {
-                transform: scale(1.03);
+                transform: scale(1.04);
             }
         }
     }
@@ -208,21 +214,22 @@
     .experience-item-layout {
         display: flex;
         align-items: center;
+        gap: var(--space-4);
         width: 100%;
     }
 
     .experience-logo-container {
-        width: 90px;
-        height: 90px;
-        min-width: 90px;
+        width: 88px;
+        height: 88px;
+        min-width: 88px;
+        flex: none;
         display: flex;
         align-items: center;
         justify-content: center;
-        margin-right: 1rem;
-        padding: 8px;
-        border-radius: 16px;
+        padding: var(--space-2);
+        border-radius: var(--radius-logo);
         background: #ffffff;
-        transition: transform 0.35s var(--ease-out);
+        transition: transform var(--duration-slow) var(--ease-out);
     }
 
     .experience-logo-container--monochrome {
@@ -248,7 +255,7 @@
         transform: translateX(-50%);
         width: min(120px, 34%);
         height: 3px;
-        border-radius: 999px;
+        border-radius: var(--radius-pill);
         background: rgba(60, 60, 67, 0.12);
         overflow: hidden;
         pointer-events: none;

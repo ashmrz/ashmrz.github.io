@@ -15,7 +15,7 @@
     --system-orange: #b25000;
     --focus-ring: rgba(0, 102, 204, 0.3);
 
-    /* Surfaces and borders */
+    /* Surfaces, borders, and interactive tints */
     --card-bg: rgba(255, 255, 255, 0.78);
     --nav-bg: rgba(255, 255, 255, 0.72);
     --nav-menu-bg: rgba(255, 255, 255, 0.82);
@@ -23,6 +23,9 @@
     --input-bg: rgba(255, 255, 255, 0.72);
     --input-focus-bg: rgba(255, 255, 255, 0.88);
     --hover-bg: rgba(255, 255, 255, 0.86);
+    --surface-hover-tint: rgba(60, 60, 67, 0.065);
+    --overlay-control-bg: rgba(15, 23, 42, 0.56);
+    --overlay-control-hover-bg: rgba(15, 23, 42, 0.8);
     --card-border: rgba(60, 60, 67, 0.055);
     --control-border: rgba(60, 60, 67, 0.14);
     --surface-highlight: rgba(255, 255, 255, 0.24);
@@ -52,29 +55,80 @@
     --shadow-sm: rgba(20, 28, 38, 0.06);
     --shadow-md: rgba(20, 28, 38, 0.1);
     --shadow-lg: rgba(20, 28, 38, 0.14);
+    --shadow-card:
+        inset 0 1px 0 var(--surface-highlight),
+        0 12px 36px -18px var(--shadow-lg),
+        0 2px 8px var(--shadow-sm);
+    --shadow-card-hover:
+        inset 0 1px 0 var(--surface-highlight),
+        0 22px 44px -18px var(--shadow-lg),
+        0 8px 18px -10px var(--shadow-md);
+    --shadow-card-expanded:
+        inset 0 1px 0 var(--surface-highlight),
+        0 18px 40px -18px var(--shadow-lg),
+        0 4px 12px var(--shadow-sm);
     --scroll-thumb: rgba(60, 60, 67, 0.22);
     --scroll-thumb-hover: rgba(60, 60, 67, 0.34);
     --glass-blur: 32px;
     --glass-blur-sm: 20px;
+    --glass-blur-xs: 10px;
     --glass-saturate: 150%;
+    --glass-saturate-surface: 125%;
 
     /* Motion */
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-spring: cubic-bezier(0.22, 1.28, 0.36, 1);
+    --duration-fast: 0.18s;
+    --duration-base: 0.24s;
+    --duration-slow: 0.32s;
 
-    /* Typography and spacing */
+    /* Typography */
     --font-family-sans: "Poppins", "Poppins Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Helvetica Neue", Arial, sans-serif;
-    --type-profile: clamp(1.75rem, 1.45rem + 1.5vw, 2.5rem);
-    --type-section-title: clamp(1.85rem, 1.6rem + 1.1vw, 2.5rem);
-    --type-card-title: clamp(1.05rem, 1rem + 0.2vw, 1.2rem);
+    --type-display: clamp(1.75rem, 1.45rem + 1.5vw, 2.5rem);
+    --type-section: clamp(1.85rem, 1.6rem + 1.1vw, 2.5rem);
+    --type-title: clamp(1.0625rem, 1rem + 0.2vw, 1.1875rem);
+    --type-subtitle: 1.0625rem;
+    --type-body: clamp(0.96875rem, 0.95rem + 0.08vw, 1rem);
+    --type-body-sm: 0.9375rem;
+    --type-ui: 0.875rem;
+    --type-meta: 0.8125rem;
+    --type-caption: 0.75rem;
+    --type-micro: 0.6875rem;
+    --leading-tight: 1.15;
+    --leading-snug: 1.32;
+    --leading-normal: 1.55;
+    --leading-relaxed: 1.72;
+    --tracking-display: -0.03em;
+    --tracking-heading: -0.015em;
+    --tracking-label: 0.02em;
+
+    /* Radii */
+    --radius-hero: 28px;
+    --radius-card: 24px;
+    --radius-surface: 20px;
+    --radius-logo: 14px;
+    --radius-control: 12px;
+    --radius-pill: 9999px;
+
+    /* Spacing scale (0.25rem base unit) and layout rhythm */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.25rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --space-page-inline: var(--space-6);
     --space-section: clamp(2.75rem, 2.5rem + 0.75vw, 3.25rem);
-    --space-heading-content: 1.5rem;
-    --space-surface-block: 1rem;
-    --space-surface-inline: clamp(1rem, 0.75rem + 0.75vw, 1.5rem);
+    --space-heading-content: var(--space-6);
+    --space-card-block: var(--space-5);
+    --space-card-inline: clamp(1.125rem, 0.9rem + 0.65vw, 1.5rem);
+    --space-card-gap: var(--space-3);
 }
 
 @media (width <= 768px) {
     :root {
+        --space-page-inline: var(--space-4);
         --ambient-gradient:
             radial-gradient(ellipse 24rem 20rem at -8% 0%, rgba(0, 122, 255, 0.055), transparent 74%),
             radial-gradient(ellipse 22rem 18rem at 108% 22%, rgba(175, 82, 222, 0.032), transparent 76%);

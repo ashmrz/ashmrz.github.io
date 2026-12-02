@@ -91,7 +91,7 @@ function renderLinks(paper) {
     }
 
     if (links.length === 0) return "";
-    return `<div class="mt-2.5 publication-links">${links.join("")}</div>`;
+    return `<div class="publication-links">${links.join("")}</div>`;
 }
 
 function renderAbstractToggle(paper, index) {
@@ -117,8 +117,8 @@ function renderPublication(paper, index) {
             <div class="publication-content-column">
                 <div class="publication-body">
                     ${renderVenue(paper.venue)}
-                    <h3 class="publication-title mb-1">${escapeHtml(paper.title)}</h3>
-                    <p class="publication-authors text-sm">${renderAuthors(paper.authors)}</p>
+                    <h3 class="publication-title">${escapeHtml(paper.title)}</h3>
+                    <p class="publication-authors">${renderAuthors(paper.authors)}</p>
                     ${renderAuthorsNote(paper)}
                     ${renderLinks(paper)}
                     ${renderAbstractToggle(paper, index)}
@@ -152,12 +152,12 @@ function renderExperienceItem(item) {
     return `<article class="surface-card timeline-item">
         <div class="experience-item-layout">
             <div class="${tileClass}"${backgroundStyle}>
-                <img src="${escapeHtml(item.logo)}" alt="${escapeHtml(item.company)}" class="experience-logo" width="90" height="90" loading="lazy" decoding="async"${autoBackgroundAttr}>
+                <img src="${escapeHtml(item.logo)}" alt="${escapeHtml(item.company)}" class="experience-logo" width="88" height="88" loading="lazy" decoding="async"${autoBackgroundAttr}>
             </div>
             <div>
-                <h3 class="mb-1">${escapeHtml(item.company)}</h3>
-                <p class="mb-1">${escapeHtml(item.title)}</p>
-                <p class="time-range mb-0">${escapeHtml(item.time)}</p>
+                <h3>${escapeHtml(item.company)}</h3>
+                <p>${escapeHtml(item.title)}</p>
+                <p class="time-range">${escapeHtml(item.time)}</p>
             </div>
         </div>
     </article>`;

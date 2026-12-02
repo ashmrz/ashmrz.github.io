@@ -51,11 +51,11 @@
         <main class="site-main">
             <section id="home">
                 <div class="surface-card profile-card">
-                    <div class="text-center">
-                        <img src="/media/profile.webp" alt="Portrait of Ashkan Mirzaei" class="profile-image mb-3 mx-auto block" width="140" height="140" decoding="async" fetchpriority="high" vite-ignore>
-                        <h1 class="profile-name mb-1">Ashkan Mirzaei</h1>
-                        <p class="profile-focus mb-1 mt-1">Building World Foundation Models (Cosmos)</p>
-                        <p class="profile-company mt-0.5">NVIDIA</p>
+                    <div class="profile-header">
+                        <img src="/media/profile.webp" alt="Portrait of Ashkan Mirzaei" class="profile-image" width="140" height="140" decoding="async" fetchpriority="high" vite-ignore>
+                        <h1 class="profile-name">Ashkan Mirzaei</h1>
+                        <p class="profile-focus">Building World Foundation Models (Cosmos)</p>
+                        <p class="profile-company">NVIDIA</p>
                     </div>
                     <div class="social-links">
                         <a href="mailto:ashkan.m10@gmail.com" class="social-link" title="Email me: ashkan.m10@gmail.com" aria-label="Email Ashkan Mirzaei"><!--@icon:envelope--></a>
@@ -63,8 +63,8 @@
                         <a href="https://scholar.google.com/citations?user=z8GwuTgAAAAJ&hl=en" class="social-link" title="Google Scholar Profile" aria-label="Ashkan Mirzaei on Google Scholar (opens in a new tab)" target="_blank" rel="me noopener noreferrer"><!--@icon:graduation-cap--></a>
                         <a href="https://twitter.com/ashmrz10" class="social-link" title="Twitter: @ashmrz10" aria-label="Ashkan Mirzaei on X (opens in a new tab)" target="_blank" rel="me noopener noreferrer"><!--@icon:x-twitter--></a>
                     </div>
-                    <div class="text-center mt-3">
-                        <p class="profile-interests-label mb-2">When I'm not coding:</p>
+                    <div class="profile-interests">
+                        <p class="profile-interests-label">When I'm not coding:</p>
                         <div class="hobby-list" aria-label="Interests outside coding">
                             <span class="hobby-tag">skateboarding</span>
                             <span class="hobby-tag">bouldering</span>
@@ -116,15 +116,15 @@
 
             <section id="education">
                 <h2 class="section-title">Education</h2>
-                <div class="grid gap-3">
+                <div class="education-list">
                     <article class="surface-card section-card education-card">
                         <div class="education-item-layout">
                             <div class="education-logo-container">
                                 <img src="/media/logos/uoft.webp" alt="" class="education-logo" width="58" height="58" loading="lazy" decoding="async" vite-ignore>
                             </div>
                             <div class="education-details">
-                                <div class="flex flex-col items-start justify-between gap-1 min-[576px]:flex-row min-[576px]:items-center">
-                                    <h3 class="mb-0">University of Toronto</h3>
+                                <div class="education-header">
+                                    <h3>University of Toronto</h3>
                                     <span class="education-time">Sep 2021 - May 2025</span>
                                 </div>
                                 <span class="education-degree">PhD in Computer Science</span>
@@ -137,8 +137,8 @@
                                 <img src="/media/logos/sharif.svg" alt="" class="education-logo" width="58" height="58" loading="lazy" decoding="async" vite-ignore>
                             </div>
                             <div class="education-details">
-                                <div class="flex flex-col items-start justify-between gap-1 min-[576px]:flex-row min-[576px]:items-center">
-                                    <h3 class="mb-0">Sharif University of Technology</h3>
+                                <div class="education-header">
+                                    <h3>Sharif University of Technology</h3>
                                     <span class="education-time">Sep 2017 - Jun 2021</span>
                                 </div>
                                 <span class="education-degree">BSc in Computer Engineering</span>
@@ -162,7 +162,7 @@
                     </div>
                     <p id="publication-search-status" class="sr-only" role="status" aria-live="polite"></p>
                 </div>
-                <div class="grid gap-3 publications-list" id="publications-container">
+                <div class="publications-list" id="publications-container">
                     <!--@publications-->
                 </div>
                 <div class="publication-empty" id="publication-empty" hidden>

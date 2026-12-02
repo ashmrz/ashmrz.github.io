@@ -19,6 +19,8 @@
     .profile-image,
     .social-link,
     .timeline-control,
+    .timeline-progress,
+    .timeline-progress-bar,
     .media-expand-hint,
     .lightbox-close,
     .lightbox-nav,
@@ -50,8 +52,8 @@
         background: var(--bg-gradient-end);
         color: var(--text-primary);
         font-family: var(--font-family-sans);
-        font-size: clamp(1rem, 0.98rem + 0.1vw, 1.025rem);
-        line-height: 1.65;
+        font-size: var(--type-body);
+        line-height: var(--leading-normal);
     }
 
     body::before {
@@ -74,7 +76,7 @@
         color: var(--text-primary);
         font-family: var(--font-family-sans);
         font-weight: 700;
-        line-height: 1.2;
+        line-height: var(--leading-tight);
         letter-spacing: -0.02em;
         text-wrap: balance;
     }
@@ -97,7 +99,7 @@
         text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
         text-decoration-thickness: 1.5px;
         text-underline-offset: 0.2em;
-        transition: color 0.2s ease, text-decoration-color 0.2s ease;
+        transition: color var(--duration-fast) ease, text-decoration-color var(--duration-fast) ease;
 
         &:hover {
             color: var(--accent);
@@ -135,7 +137,7 @@
 
     ::-webkit-scrollbar-thumb {
         background: var(--scroll-thumb);
-        border-radius: 100px;
+        border-radius: var(--radius-pill);
         border: 3px solid transparent;
         background-clip: content-box;
 
@@ -176,7 +178,7 @@
         width: 100%;
         max-width: 1536px;
         margin-inline: auto;
-        padding-inline: 1.5rem;
+        padding-inline: var(--space-page-inline);
     }
 
     .site-main > section {
@@ -185,11 +187,11 @@
     }
 
     #home {
-        scroll-margin-top: 1.25rem;
+        scroll-margin-top: var(--space-page-inline);
     }
 
     .site-main > section:first-of-type {
-        margin-top: 1.25rem;
+        margin-top: var(--space-page-inline);
     }
 
     .site-main > section + section {
@@ -197,8 +199,8 @@
     }
 
     .section-title {
-        font-size: var(--type-section-title);
-        line-height: 1.12;
+        font-size: var(--type-section);
+        line-height: var(--leading-tight);
         margin: 0 0 var(--space-heading-content);
     }
 
@@ -206,7 +208,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 1rem;
+        gap: var(--space-4);
         margin-bottom: var(--space-heading-content);
 
         .section-title {
@@ -216,10 +218,10 @@
 
     .site-footer {
         width: 100%;
-        margin-top: 2rem;
-        padding: 1.25rem 0 2.25rem;
+        margin-top: var(--space-8);
+        padding: var(--space-5) 0 2.25rem;
         text-align: center;
-        font-size: 0.875rem;
+        font-size: var(--type-ui);
 
         p {
             margin: 0;
@@ -228,13 +230,9 @@
     }
 
     @media (width <= 768px) {
-        .site-container {
-            padding-inline: 1rem;
-        }
-
         .site-footer {
-            margin-top: 1.5rem;
-            padding: 1rem 0 2rem;
+            margin-top: var(--space-6);
+            padding: var(--space-4) 0 var(--space-8);
         }
     }
 }
