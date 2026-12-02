@@ -16,7 +16,7 @@ const GLASS_TARGETS = [
         filterId: "lg-nav-current",
         bezelRatio: 0.78,
         thickness: 86,
-        blur: 0.9,
+        blur: 2.0,
         scaleRatio: 0.88,
         specularOpacity: 0.44,
         specularSaturation: 6
@@ -26,7 +26,7 @@ const GLASS_TARGETS = [
         filterId: "lg-nav-list",
         bezelRatio: 0.8,
         thickness: 58,
-        blur: 1.6,
+        blur: 5.5,
         scaleRatio: 0.7,
         specularOpacity: 0.36,
         specularSaturation: 4
@@ -36,7 +36,7 @@ const GLASS_TARGETS = [
         filterId: "lg-search-field",
         bezelRatio: 0.78,
         thickness: 88,
-        blur: 1.8,
+        blur: 3.0,
         scaleRatio: 0.88,
         specularOpacity: 0.44,
         specularSaturation: 6

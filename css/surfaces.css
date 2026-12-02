@@ -68,7 +68,7 @@
     }
 
     .nav-current.has-liquid-glass {
-        background: rgba(255, 255, 255, 0.26);
+        background: rgba(255, 255, 255, 0.44);
         border-color: transparent;
         box-shadow:
             0 0 0 0.5px rgba(15, 23, 42, 0.06),
@@ -77,7 +77,7 @@
 
     @media (hover: hover) {
         .nav-current.has-liquid-glass:hover {
-            background: rgba(255, 255, 255, 0.36);
+            background: rgba(255, 255, 255, 0.56);
             box-shadow:
                 0 0 0 0.5px rgba(15, 23, 42, 0.08),
                 0 8px 26px rgba(15, 23, 42, 0.16);
@@ -85,42 +85,49 @@
     }
 
     .nav-list.has-liquid-glass {
-        background: rgba(255, 255, 255, 0.58);
+        background: rgba(255, 255, 255, 0.72);
         border-color: transparent;
         box-shadow:
-            0 0 0 0.5px rgba(15, 23, 42, 0.06),
-            0 14px 40px rgba(15, 23, 42, 0.15);
+            0 0 0 0.5px rgba(15, 23, 42, 0.07),
+            0 14px 40px rgba(15, 23, 42, 0.16);
     }
 
     .search-field.has-liquid-glass {
-        background: rgba(255, 255, 255, 0.38);
+        background: rgba(255, 255, 255, 0.56);
         border-color: transparent;
         box-shadow:
             0 0 0 0.5px rgba(15, 23, 42, 0.06),
-            0 4px 18px rgba(15, 23, 42, 0.11);
+            0 4px 18px rgba(15, 23, 42, 0.1);
 
         &.is-stuck {
-            background: rgba(255, 255, 255, 0.56);
+            background: rgba(255, 255, 255, 0.72);
             box-shadow:
-                0 0 0 0.5px rgba(15, 23, 42, 0.07),
-                0 6px 24px rgba(15, 23, 42, 0.15);
+                0 0 0 0.5px rgba(15, 23, 42, 0.08),
+                0 8px 24px rgba(15, 23, 42, 0.13);
         }
 
         &:focus-within {
-            background: rgba(255, 255, 255, 0.66);
+            background: rgba(255, 255, 255, 0.88);
             border-color: transparent;
             box-shadow:
-                0 0 0 0.5px rgba(15, 23, 42, 0.08),
-                0 10px 30px rgba(15, 23, 42, 0.18);
+                0 0 0 0.5px rgba(15, 23, 42, 0.12),
+                0 12px 32px rgba(15, 23, 42, 0.16);
         }
     }
 
     @media (hover: hover) {
-        .search-field.has-liquid-glass:hover {
-            background: rgba(255, 255, 255, 0.48);
+        .search-field.has-liquid-glass:not(:focus-within):hover {
+            background: rgba(255, 255, 255, 0.72);
             box-shadow:
-                0 0 0 0.5px rgba(15, 23, 42, 0.07),
-                0 6px 22px rgba(15, 23, 42, 0.14);
+                0 0 0 0.5px rgba(15, 23, 42, 0.09),
+                0 6px 22px rgba(15, 23, 42, 0.13);
+        }
+
+        .search-field.has-liquid-glass.is-stuck:not(:focus-within):hover {
+            background: rgba(255, 255, 255, 0.82);
+            box-shadow:
+                0 0 0 0.5px rgba(15, 23, 42, 0.1),
+                0 10px 28px rgba(15, 23, 42, 0.16);
         }
     }
 
@@ -147,6 +154,7 @@
         .info-box,
         .media-expand-hint,
         .lightbox-close,
+        .lightbox-nav,
         .media-lightbox::backdrop,
         .media-composite-label-cell span {
             -webkit-backdrop-filter: none;

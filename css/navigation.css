@@ -114,15 +114,6 @@
             color: var(--text-primary);
             font-weight: 600;
             background: var(--accent-soft);
-
-            &::after {
-                content: "";
-                width: 6px;
-                height: 6px;
-                border-radius: 50%;
-                background: var(--accent);
-                flex: none;
-            }
         }
     }
 

@@ -93,6 +93,55 @@
         }
     }
 
+    .lightbox-viewport {
+        position: relative;
+    }
+
+    .lightbox-nav {
+        position: absolute;
+        top: 50%;
+        z-index: 4;
+        width: 38px;
+        height: 38px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        border-radius: 50%;
+        background: rgba(15, 23, 42, 0.54);
+        color: #fff;
+        font-size: 0.88rem;
+        cursor: pointer;
+        touch-action: manipulation;
+        transform: translateY(-50%);
+        -webkit-backdrop-filter: blur(10px) saturate(140%);
+        backdrop-filter: blur(10px) saturate(140%);
+        transition: transform 0.22s var(--ease-spring), background-color 0.2s ease, opacity 0.2s ease;
+
+        &[hidden] {
+            display: none;
+        }
+
+        &:active {
+            transform: translateY(-50%) scale(0.92);
+        }
+    }
+
+    .lightbox-nav--prev {
+        left: 0.85rem;
+    }
+
+    .lightbox-nav--next {
+        right: 0.85rem;
+    }
+
+    @media (hover: hover) {
+        .lightbox-nav:hover {
+            background: rgba(15, 23, 42, 0.8);
+            transform: translateY(-50%) scale(1.06);
+        }
+    }
+
     .lightbox-stage {
         position: relative;
         display: flex;
@@ -125,6 +174,7 @@
         justify-content: center;
         max-width: 100%;
         max-height: calc(100dvh - 9.5rem);
+        animation: lightbox-frame-in 0.2s var(--ease-out);
 
         .media-composite-label-grid {
             z-index: 2;
@@ -133,6 +183,15 @@
         .media-composite-label-cell span {
             font-size: 0.72rem;
             padding: 0.2rem 0.55rem;
+        }
+    }
+
+    @keyframes lightbox-frame-in {
+        from {
+            opacity: 0;
+        }
+        to {
+            opacity: 1;
         }
     }
 
@@ -165,13 +224,44 @@
         flex: 1 1 260px;
     }
 
+    .lightbox-meta-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem 0.6rem;
+        margin-bottom: 0.2rem;
+    }
+
     .lightbox-venue {
-        display: block;
-        margin-bottom: 0.15rem;
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem;
+
+        .venue-badge {
+            font-size: 0.76rem;
+        }
+
+        .venue-honor {
+            font-size: 0.68rem;
+        }
+    }
+
+    .lightbox-counter {
         color: var(--text-tertiary);
-        font-size: 0.76rem;
-        font-weight: 600;
-        letter-spacing: 0.02em;
+        font-size: 0.74rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        opacity: 0.85;
+
+        &::before {
+            content: "·";
+            margin-right: 0.45rem;
+        }
+
+        &[hidden] {
+            display: none;
+        }
     }
 
     .lightbox-title {
@@ -195,6 +285,20 @@
             width: calc(100vw - 1.25rem);
             max-width: calc(100vw - 1.25rem);
             border-radius: 20px;
+        }
+
+        .lightbox-nav {
+            width: 34px;
+            height: 34px;
+            font-size: 0.82rem;
+        }
+
+        .lightbox-nav--prev {
+            left: 0.55rem;
+        }
+
+        .lightbox-nav--next {
+            right: 0.55rem;
         }
 
         .lightbox-meta {

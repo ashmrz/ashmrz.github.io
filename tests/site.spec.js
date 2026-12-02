@@ -28,6 +28,10 @@ test.describe("Website smoke, layout, and interaction checks", () => {
 
         await expect(page.locator(".publication-card")).toHaveCount(papersData.length);
         await expect(page.locator(".timeline-item")).toHaveCount(experienceData.length);
+        await expect(page.locator(".profile-company")).toHaveText("NVIDIA");
+
+        const expectedHonors = papersData.filter((paper) => /\([^()]+\)\s*$/.test(paper.venue)).length;
+        await expect(page.locator(".publication-card .venue-honor")).toHaveCount(expectedHonors);
 
         const metrics = await page.evaluate(() => {
             const portrait = document.querySelector(".profile-image");
@@ -95,11 +99,12 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         }
     });
 
-    test("fuzzy ranked search handles typos, syncs ?q= URL, restores order, and supports / shortcut", async ({ page }) => {
+    test("fuzzy ranked search handles typos, highlights matches, syncs ?q= URL, and restores order", async ({ page }) => {
         await page.goto("/");
 
         const searchInput = page.locator("#publicationSearch");
-        await page.keyboard.press("/");
+        await searchInput.scrollIntoViewIfNeeded();
+        await searchInput.click();
         await expect(searchInput).toBeFocused();
 
         // Intentional typo ("gausian") should match Gaussian papers via MiniSearch fuzzy matching,
@@ -115,10 +120,16 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         expect(await visibleCards.count()).toBeLessThan(papersData.length);
         await expect(page.locator("#publication-search-status")).toContainText(`of ${papersData.length} publications shown`);
 
-        // Clearing search removes ?q= and restores original chronological data-pub-index order.
+        // CSS Custom Highlight API marks matched terms without mutating card DOM.
+        const highlightSize = await page.evaluate(() => window.CSS?.highlights?.get("search-match")?.size ?? -1);
+        expect(highlightSize).toBeGreaterThan(0);
+
+        // Clearing search removes ?q=, clears highlights, and restores original data-pub-index order.
         await page.locator("#publication-search-clear-inline").click();
         await expect(page).not.toHaveURL(/[?&]q=/);
         await expect(visibleCards).toHaveCount(papersData.length);
+        const clearedHighlight = await page.evaluate(() => window.CSS?.highlights?.has("search-match") ?? false);
+        expect(clearedHighlight).toBe(false);
 
         const restoredIndices = await page.locator("#publications-container > article").evaluateAll(
             (nodes) => nodes.map((node) => Number(node.dataset.pubIndex))
@@ -132,7 +143,11 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await expect(page.locator("#publication-empty")).toBeHidden();
         await expect(visibleCards).toHaveCount(papersData.length);
 
-        // Deep link with ?q= pre-filters on initial load.
+        // Deep link with ?q= pre-filters on initial load, and honor terms rank matching venues first.
+        await page.goto("/?q=oral");
+        await expect(searchInput).toHaveValue("oral");
+        await expect(visibleCards.first().locator(".venue-honor")).toHaveText("Oral");
+
         await page.goto("/?q=3dgut");
         await expect(searchInput).toHaveValue("3dgut");
         await expect(visibleCards.first()).toContainText("3DGUT");
@@ -231,6 +246,14 @@ test.describe("Website smoke, layout, and interaction checks", () => {
 
         const modalSources = await dialog.locator("video.lightbox-video source").count();
         expect(modalSources).toBeGreaterThanOrEqual(2);
+
+        // Next/previous navigation steps cleanly through visible previews via buttons and arrow keys.
+        const initialTitle = await dialog.locator("#lightbox-title").textContent();
+        await expect(dialog.locator("#lightbox-next")).toBeVisible();
+        await dialog.locator("#lightbox-next").click();
+        await expect(dialog.locator("#lightbox-title")).not.toHaveText(initialTitle);
+        await page.keyboard.press("ArrowLeft");
+        await expect(dialog.locator("#lightbox-title")).toHaveText(initialTitle);
 
         await page.keyboard.press("Escape");
         await expect(dialog).not.toHaveAttribute("open", "");

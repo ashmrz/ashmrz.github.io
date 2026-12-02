@@ -83,7 +83,7 @@
                         <img src="/media/profile.webp" alt="Portrait of Ashkan Mirzaei" class="profile-image mb-3 mx-auto block" width="140" height="140" decoding="async" fetchpriority="high" vite-ignore>
                         <h1 class="profile-name mb-1">Ashkan Mirzaei</h1>
                         <p class="profile-focus mb-1 mt-1">Building World Foundation Models (Cosmos)</p>
-                        <p class="profile-company mt-0.5">Nvidia</p>
+                        <p class="profile-company mt-0.5">NVIDIA</p>
                     </div>
                     <div class="social-links">
                         <a href="mailto:ashkan.m10@gmail.com" class="social-link" title="Email me: ashkan.m10@gmail.com" aria-label="Email Ashkan Mirzaei"><!--@icon:envelope--></a>
@@ -174,7 +174,7 @@
                     <label for="publicationSearch" class="sr-only">Search publications</label>
                     <div class="search-field" id="search-field">
                         <!--@icon:magnifying-glass search-icon -->
-                        <input type="text" id="publicationSearch" class="search-input" placeholder="Search publications" autocomplete="off" enterkeyhint="search">
+                        <input type="search" id="publicationSearch" class="search-input" placeholder="Search publications" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search">
                         <button type="button" id="publication-search-clear-inline" class="search-clear-btn" aria-label="Clear search" hidden><!--@icon:xmark--></button>
                     </div>
                     <p id="publication-search-status" class="sr-only" role="status" aria-live="polite"></p>
@@ -197,10 +197,17 @@
     <dialog id="media-lightbox" class="media-lightbox" aria-labelledby="lightbox-title">
         <div class="lightbox-surface">
             <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close preview"><!--@icon:xmark--></button>
-            <div class="lightbox-stage" id="lightbox-stage"></div>
+            <div class="lightbox-viewport">
+                <div class="lightbox-stage" id="lightbox-stage"></div>
+                <button type="button" id="lightbox-prev" class="lightbox-nav lightbox-nav--prev" aria-label="Previous preview" hidden><!--@icon:chevron-left--></button>
+                <button type="button" id="lightbox-next" class="lightbox-nav lightbox-nav--next" aria-label="Next preview" hidden><!--@icon:chevron-right--></button>
+            </div>
             <div class="lightbox-meta">
                 <div class="lightbox-meta-text">
-                    <span id="lightbox-venue" class="lightbox-venue"></span>
+                    <div class="lightbox-meta-header">
+                        <div id="lightbox-venue" class="lightbox-venue"></div>
+                        <span id="lightbox-counter" class="lightbox-counter" hidden></span>
+                    </div>
                     <h3 id="lightbox-title" class="lightbox-title"></h3>
                 </div>
                 <div id="lightbox-links" class="lightbox-links"></div>

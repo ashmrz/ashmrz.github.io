@@ -23,7 +23,7 @@ export function attachVideoSources(video, h264Src, av1Src) {
 
 /**
  * Lazily loads publication posters and AV1/H.264 video sources as cards near the viewport,
- * and plays previews only while visible in an active tab.
+ * crossfading each decoded video smoothly over its WebP poster.
  */
 export function initLazyVideos(container) {
     const lazyVideos = container.querySelectorAll("video.lazy-video");
@@ -31,6 +31,10 @@ export function initLazyVideos(container) {
 
     function shouldAutoPlay(video) {
         return !document.hidden && !mediaQueries.reducedMotion.matches && !video.closest("[hidden]");
+    }
+
+    function markVideoReady(video) {
+        video.classList.add("is-ready");
     }
 
     function syncPlayback() {
@@ -59,11 +63,16 @@ export function initLazyVideos(container) {
         threshold: 0.15
     });
 
-    // Fetch posters well before the card enters the viewport so the first frame is ready.
+    // Paint the WebP poster onto the container well ahead of scroll so the video fades in over it cleanly.
     const posterObserver = new IntersectionObserver((entries, observer) => {
         for (const { target: video, isIntersecting } of entries) {
             if (!isIntersecting) continue;
-            video.poster = video.dataset.poster;
+            const posterUrl = video.dataset.poster;
+            video.poster = posterUrl;
+            const mediaBox = video.closest(".publication-media");
+            if (mediaBox) {
+                mediaBox.style.backgroundImage = `url("${posterUrl}")`;
+            }
             observer.unobserve(video);
         }
     }, {
@@ -77,7 +86,11 @@ export function initLazyVideos(container) {
 
             attachVideoSources(video, video.dataset.src, video.dataset.srcAv1);
             video.controls = mediaQueries.reducedMotion.matches;
+            video.addEventListener("loadeddata", () => markVideoReady(video), { once: true });
             video.load();
+            if (video.readyState >= 2) {
+                markVideoReady(video);
+            }
             video.classList.remove("lazy-video");
             playbackObserver.observe(video);
             observer.unobserve(video);

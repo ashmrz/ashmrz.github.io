@@ -12,7 +12,7 @@
 - `index.html`: page structure and static profile, research, education, footer, and lightbox `<dialog>` markup, plus the build slots described below.
 - `src/styles.css`: build entry for Tailwind CSS, local Poppins `@font-face` declarations, and `css/style.css`. It lists the files Tailwind scans for class names.
 - `css/style.css`: stylesheet manifest importing modular partials (`tokens.css`, `base.css`, `surfaces.css`, `navigation.css`, `sections.css`, `timeline.css`, `publications.css`, and `lightbox.css`).
-- `js/script.js`: browser entry point coordinating modular feature scripts (`media-queries.js`, `mesh-background.js`, `liquid-glass.js`, `section-nav.js`, `experience-timeline.js`, and `publications/{index,video,lightbox,search}.js`).
+- `js/script.js`: browser entry point coordinating modular feature scripts (`media-queries.js`, `mesh-background.js`, `liquid-glass.js`, `section-nav.js`, `experience-timeline.js`, and `publications/{index,video,lightbox,search,highlight}.js`).
 - `content/papers.json`: publication records rendered in file order.
 - `content/experience.json`: experience timeline records.
 - `scripts/render-content.mjs`: build-time HTML for publication cards and timeline items.

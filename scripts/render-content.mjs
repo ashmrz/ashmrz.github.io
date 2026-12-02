@@ -6,6 +6,7 @@ import { getAv1Path, getPosterPath, isVideo } from "./site-content.mjs";
 
 const HIGHLIGHTED_AUTHOR = "Ashkan Mirzaei";
 const PAPER_URL_PATTERNS = [/^https?:\/\/(www\.)?arxiv\.org\//i, /\.pdf(?:[?#].*)?$/i];
+const VENUE_HONOR_PATTERN = /^(.+?)\s*\(([^()]+)\)\s*$/;
 
 const HTML_ESCAPES = {
     "&": "&amp;",
@@ -22,6 +23,16 @@ export function escapeHtml(value) {
 
 function isPaperUrl(url) {
     return PAPER_URL_PATTERNS.some((pattern) => pattern.test(url));
+}
+
+function renderVenue(venue) {
+    const match = VENUE_HONOR_PATTERN.exec(venue.trim());
+    if (!match) {
+        return `<div class="publication-venue"><span class="venue-badge">${escapeHtml(venue)}</span></div>`;
+    }
+
+    const [, baseVenue, honor] = match;
+    return `<div class="publication-venue"><span class="venue-badge">${escapeHtml(baseVenue.trim())}</span> <span class="venue-honor">${escapeHtml(honor.trim())}</span></div>`;
 }
 
 function renderAuthors(authors) {
@@ -105,7 +116,7 @@ function renderPublication(paper, index) {
             </div>
             <div class="publication-content-column">
                 <div class="publication-body">
-                    <span class="venue-badge">${escapeHtml(paper.venue)}</span>
+                    ${renderVenue(paper.venue)}
                     <h3 class="publication-title mb-1">${escapeHtml(paper.title)}</h3>
                     <p class="publication-authors text-sm">${renderAuthors(paper.authors)}</p>
                     ${renderAuthorsNote(paper)}

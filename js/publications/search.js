@@ -1,9 +1,11 @@
 import MiniSearch from "minisearch";
 import { mediaQueries, onMediaChange } from "../media-queries.js";
+import { applySearchHighlights, clearSearchHighlights } from "./highlight.js";
 
 const SEARCH_DEBOUNCE_MS = 220;
 const KEYBOARD_HEIGHT_DELTA_PX = 140;
 const ORIENTATION_WIDTH_DELTA_PX = 20;
+const MOBILE_SCROLL_BLUR_PX = 36;
 const FLIP_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 function getViewportSize() {
@@ -16,7 +18,7 @@ function getViewportSize() {
 
 /**
  * Coordinates the sticky publication search pill: floating elevation, compact phone
- * placeholder, full-width phone focus expansion, and blur on soft-keyboard dismissal.
+ * placeholder, full-width phone focus expansion, scroll-to-blur, and soft-keyboard detection.
  */
 function initStickySearchBar(field, input, { closeNavMenu }) {
     let scrollFrameId = 0;
@@ -28,6 +30,7 @@ function initStickySearchBar(field, input, { closeNavMenu }) {
     let focusBaselineHeight = initialSize.height;
     let minFocusedHeight = initialSize.height;
     let keyboardOpen = false;
+    let touchOriginY = null;
 
     function syncPlaceholder() {
         const isCompactPhone = mediaQueries.phone.matches && !document.body.classList.contains("search-mobile-expanded");
@@ -114,8 +117,32 @@ function initStickySearchBar(field, input, { closeNavMenu }) {
 
     input.addEventListener("blur", () => {
         keyboardOpen = false;
+        touchOriginY = null;
         setMobileExpanded(false);
     });
+
+    // Dismiss the mobile keyboard and collapse the search pill when the visitor scrolls the list.
+    window.addEventListener("touchstart", (event) => {
+        if (document.activeElement !== input || !mediaQueries.touchDevice.matches) return;
+        if (field.contains(event.target)) {
+            touchOriginY = null;
+            return;
+        }
+        touchOriginY = event.touches[0]?.clientY ?? null;
+    }, { passive: true });
+
+    window.addEventListener("touchmove", (event) => {
+        if (touchOriginY === null || document.activeElement !== input) return;
+        const currentY = event.touches[0]?.clientY;
+        if (currentY !== undefined && Math.abs(currentY - touchOriginY) >= MOBILE_SCROLL_BLUR_PX) {
+            touchOriginY = null;
+            input.blur();
+        }
+    }, { passive: true });
+
+    window.addEventListener("touchend", () => {
+        touchOriginY = null;
+    }, { passive: true });
 
     window.visualViewport?.addEventListener("resize", handleViewportResize);
 
@@ -137,7 +164,10 @@ function initStickySearchBar(field, input, { closeNavMenu }) {
 
 function buildPublicationIndex(container) {
     const entries = Array.from(container.children, (card, index) => {
-        const venue = card.querySelector(".venue-badge")?.textContent.trim() || "";
+        const venue = Array.from(
+            card.querySelectorAll(".venue-badge, .venue-honor"),
+            (element) => element.textContent.trim()
+        ).join(" ");
         const title = card.querySelector(".publication-title")?.textContent.trim() || "";
         const authors = card.querySelector(".publication-authors")?.textContent.trim() || "";
         const abstract = card.querySelector(".abstract-content")?.textContent.trim() || "";
@@ -189,7 +219,7 @@ function syncQueryParam(query) {
 
 /**
  * Wires typo-tolerant ranked publication search with `?q=` URL synchronization,
- * synchronous pre-paint scroll anchoring, and viewport-scoped FLIP animations.
+ * CSS Custom Highlight matches, pre-paint scroll anchoring, and FLIP animations.
  */
 export function initPublicationSearch(container, { closeNavMenu }) {
     const input = document.getElementById("publicationSearch");
@@ -241,34 +271,54 @@ export function initPublicationSearch(container, { closeNavMenu }) {
         return Math.max(0, Math.round(window.scrollY + publicationsSection.getBoundingClientRect().top - scrollMarginTop));
     }
 
-    function findMatchingIds(query) {
+    function findMatches(query) {
         if (!query) {
-            return entries.map((entry) => entry.id);
+            return {
+                matchedIds: entries.map((entry) => entry.id),
+                termsById: new Map()
+            };
         }
 
         const matchedIds = [];
-        const seen = new Set();
+        const termsById = new Map();
+        const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
 
         for (const result of searchIndex.search(query)) {
-            if (!seen.has(result.id)) {
-                seen.add(result.id);
+            if (!termsById.has(result.id)) {
                 matchedIds.push(result.id);
+                termsById.set(result.id, [...tokens, ...(result.terms ?? [])]);
             }
         }
 
         // Append exact substring matches (e.g. arXiv IDs or partial tokens) after ranked hits.
-        const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
         for (const entry of entries) {
-            if (!seen.has(entry.id) && tokens.every((token) => entry.searchableText.includes(token))) {
-                seen.add(entry.id);
+            if (!termsById.has(entry.id) && tokens.every((token) => entry.searchableText.includes(token))) {
                 matchedIds.push(entry.id);
+                termsById.set(entry.id, tokens);
             }
         }
 
-        return matchedIds;
+        return { matchedIds, termsById };
     }
 
-    function updateDom(matchedIds, rawValue, trimmedQuery) {
+    function syncHighlights(matchedIds, termsById, trimmedQuery) {
+        if (!trimmedQuery || matchedIds.length === 0) {
+            clearSearchHighlights();
+            return;
+        }
+
+        const highlightTargets = [];
+        for (const id of matchedIds) {
+            const entry = entryById.get(id);
+            const terms = termsById.get(id);
+            if (entry && terms) {
+                highlightTargets.push({ card: entry.card, terms });
+            }
+        }
+        applySearchHighlights(highlightTargets);
+    }
+
+    function updateDom(matchedIds, termsById, rawValue, trimmedQuery) {
         const matchedSet = new Set(matchedIds);
         const orderedEntries = [
             ...matchedIds.map((id) => entryById.get(id)).filter(Boolean),
@@ -311,9 +361,11 @@ export function initPublicationSearch(container, { closeNavMenu }) {
             emptyState.hidden = matchedIds.length > 0;
             if (emptyTerm) emptyTerm.textContent = trimmedQuery;
         }
+
+        syncHighlights(matchedIds, termsById, trimmedQuery);
     }
 
-    function animateFilterTransition(matchedIds, rawValue, trimmedQuery, anchorScrollY) {
+    function animateFilterTransition(matchedIds, termsById, rawValue, trimmedQuery, anchorScrollY) {
         cancelAnimations();
 
         // Snapshot only cards currently in view so off-screen matches do not fly across the page.
@@ -329,7 +381,7 @@ export function initPublicationSearch(container, { closeNavMenu }) {
             }
         }
 
-        updateDom(matchedIds, rawValue, trimmedQuery);
+        updateDom(matchedIds, termsById, rawValue, trimmedQuery);
 
         if (anchorScrollY !== null) {
             // Jump synchronously before paint so the browser never flashes a clamped scroll position.
@@ -376,7 +428,7 @@ export function initPublicationSearch(container, { closeNavMenu }) {
     function applyFilter({ fromUserInput = false, updateUrl = true } = {}) {
         const rawValue = input.value;
         const trimmedQuery = rawValue.trim();
-        const matchedIds = findMatchingIds(trimmedQuery);
+        const { matchedIds, termsById } = findMatches(trimmedQuery);
         const signature = matchedIds.join(",");
         const resultsChanged = signature !== previousSignature;
         previousSignature = signature;
@@ -398,10 +450,10 @@ export function initPublicationSearch(container, { closeNavMenu }) {
         }
 
         if (fromUserInput && resultsChanged && !mediaQueries.reducedMotion.matches) {
-            animateFilterTransition(matchedIds, rawValue, trimmedQuery, anchorScrollY);
+            animateFilterTransition(matchedIds, termsById, rawValue, trimmedQuery, anchorScrollY);
         } else {
             cancelAnimations();
-            updateDom(matchedIds, rawValue, trimmedQuery);
+            updateDom(matchedIds, termsById, rawValue, trimmedQuery);
             if (anchorScrollY !== null) {
                 window.scrollTo({ top: anchorScrollY, behavior: "instant" });
                 window.dispatchEvent(new Event("scroll"));
@@ -451,23 +503,6 @@ export function initPublicationSearch(container, { closeNavMenu }) {
         } else {
             input.blur();
         }
-    });
-
-    // Pressing "/" jumps directly to publication search unless typing or inside a modal.
-    document.addEventListener("keydown", (event) => {
-        if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-        if (document.querySelector("dialog[open]")) return;
-
-        const active = document.activeElement;
-        if (active && (active.matches("input, textarea, select") || active.isContentEditable)) return;
-
-        event.preventDefault();
-        if (publicationsSection && publicationsSection.getBoundingClientRect().top > window.innerHeight * 0.5) {
-            publicationsSection.scrollIntoView({
-                behavior: mediaQueries.reducedMotion.matches ? "auto" : "smooth"
-            });
-        }
-        input.focus({ preventScroll: true });
     });
 
     window.addEventListener("popstate", () => {

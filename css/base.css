@@ -11,16 +11,17 @@
 
     .nav-current,
     .nav-current::before,
-    .nav-item.is-active::after,
     .search-field,
     .search-field::before,
     .search-input,
     .search-clear-btn,
+    .venue-honor,
     .profile-image,
     .social-link,
     .timeline-control,
     .media-expand-hint,
     .lightbox-close,
+    .lightbox-nav,
     .media-composite-label-cell span {
         corner-shape: round;
     }
@@ -106,6 +107,11 @@
     ::selection {
         background: var(--accent-soft);
         color: var(--text-primary);
+    }
+
+    ::highlight(search-match) {
+        background-color: color-mix(in srgb, var(--accent) 18%, transparent);
+        color: inherit;
     }
 
     :focus:not(:focus-visible) {
