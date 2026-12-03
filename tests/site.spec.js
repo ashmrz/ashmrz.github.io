@@ -286,6 +286,74 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         ]);
     });
 
+    test("long labeled publication abstract expands, reverses mid-animation, and collapses cleanly without nested backdrop filters", async ({ page }) => {
+        await page.goto("/");
+
+        const egoplayCard = page.locator(".publication-card.is-expandable", { hasText: "EgoPlay" }).first();
+        await egoplayCard.scrollIntoViewIfNeeded();
+
+        const mediaBox = egoplayCard.locator(".publication-media");
+        const drawer = egoplayCard.locator(".abstract-content");
+        const toggle = egoplayCard.locator(".abstract-toggle");
+        const beforeMediaHeight = (await mediaBox.boundingBox()).height;
+
+        const backdropFilters = await egoplayCard.evaluate((card) => ({
+            card: getComputedStyle(card).backdropFilter,
+            label: getComputedStyle(card.querySelector(".media-composite-label-cell span")).backdropFilter,
+            hint: getComputedStyle(card.querySelector(".media-expand-hint")).backdropFilter
+        }));
+        expect(backdropFilters).toEqual({
+            card: "none",
+            label: "none",
+            hint: "none"
+        });
+
+        await toggle.click();
+        await expect(egoplayCard).toHaveClass(/is-expanded/);
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+        // Rapidly reverse mid-animation, then expand again and verify it settles to full height.
+        await page.waitForTimeout(80);
+        await toggle.click();
+        await expect(egoplayCard).not.toHaveClass(/is-expanded/);
+        await page.waitForTimeout(80);
+        await toggle.click();
+        await expect(egoplayCard).toHaveClass(/is-expanded/);
+
+        await expect.poll(() => drawer.evaluate((el) => ({
+            height: Math.round(el.getBoundingClientRect().height),
+            opacity: Number(getComputedStyle(el).opacity),
+            visibility: getComputedStyle(el).visibility,
+            animations: el.getAnimations().length
+        }))).toMatchObject({
+            opacity: 1,
+            visibility: "visible",
+            animations: 0
+        });
+
+        const expandedHeight = await drawer.evaluate((el) => el.getBoundingClientRect().height);
+        expect(expandedHeight).toBeGreaterThan(150);
+
+        const afterMediaHeight = (await mediaBox.boundingBox()).height;
+        expect(Math.abs(afterMediaHeight - beforeMediaHeight)).toBeLessThanOrEqual(1.5);
+
+        await toggle.click();
+        await expect(egoplayCard).not.toHaveClass(/is-expanded/);
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+        await expect.poll(() => drawer.evaluate((el) => ({
+            height: Math.round(el.getBoundingClientRect().height),
+            opacity: Number(getComputedStyle(el).opacity),
+            visibility: getComputedStyle(el).visibility,
+            animations: el.getAnimations().length
+        }))).toEqual({
+            height: 0,
+            opacity: 0,
+            visibility: "hidden",
+            animations: 0
+        });
+    });
+
     test("lazy-loaded preview videos attach AV1 first with H.264 fallback", async ({ page }) => {
         await page.goto("/");
 
@@ -545,6 +613,59 @@ test.describe("Website smoke, layout, and interaction checks", () => {
 
         await page.locator("#nav-current").hover();
         await expect(researchCard).not.toHaveClass(/is-specular-active/);
+    });
+
+    test("hover states strictly distinguish interactive affordances from static content surfaces", async ({ page, isMobile }) => {
+        test.skip(isMobile, "Pointer hover interactions only apply to fine-pointer desktop devices");
+
+        await page.goto("/");
+
+        // Floating nav pill illuminates in place without vertical bounce, and active nav row keeps accent tint on hover.
+        const navCurrent = page.locator("#nav-current");
+        await navCurrent.hover();
+        expect(await navCurrent.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+
+        await navCurrent.click();
+        const activeNavItem = page.locator("#nav-list .nav-item.is-active").first();
+        await activeNavItem.hover();
+        const activeHoverBg = await activeNavItem.evaluate((el) => getComputedStyle(el).backgroundColor);
+        expect(activeHoverBg).toContain("0, 102, 204");
+        await page.keyboard.press("Escape");
+
+        // Non-interactive portrait, experience items, and education cards stay geometrically calm on hover.
+        const portrait = page.locator(".profile-image");
+        await portrait.hover();
+        expect(await portrait.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+
+        const timelineItem = page.locator(".timeline-item").last();
+        await timelineItem.scrollIntoViewIfNeeded();
+        await timelineItem.hover();
+        expect(await timelineItem.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+        expect(await timelineItem.locator(".experience-logo-container").evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+
+        const educationCard = page.locator(".education-card").first();
+        await educationCard.scrollIntoViewIfNeeded();
+        await educationCard.hover();
+        expect(await educationCard.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+        expect(await educationCard.locator(".education-logo-container").evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+
+        // Expandable publication card lifts gently on hover without zooming media until media itself is hovered.
+        const expandableCard = page.locator(".publication-card.is-expandable").first();
+        await expandableCard.scrollIntoViewIfNeeded();
+        await expandableCard.locator(".publication-title").hover();
+        await expect.poll(() => expandableCard.evaluate((el) => getComputedStyle(el).transform)).not.toBe("none");
+        expect(await expandableCard.locator(".video-media, .image-media").first().evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+
+        const mediaBox = expandableCard.locator(".publication-media--interactive");
+        await mediaBox.hover();
+        await expect.poll(() => expandableCard.locator(".media-expand-hint").evaluate((el) => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0.9);
+        await expect.poll(() => expandableCard.locator(".video-media, .image-media").first().evaluate((el) => getComputedStyle(el).transform)).not.toBe("none");
+
+        // Non-expandable publication card (no abstract) does not lift as a clickable card on body hover.
+        const staticPublication = page.locator(".publication-card:not(.is-expandable)").first();
+        await staticPublication.scrollIntoViewIfNeeded();
+        await staticPublication.locator(".publication-title").hover();
+        expect(await staticPublication.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
     });
 
     test("passes automated WCAG 2.1/2.2 AA accessibility checks across page, nav popover, and lightbox", async ({ page }) => {

@@ -32,23 +32,6 @@
             0 0 0 1px rgba(15, 23, 42, 0.075),
             0 12px 28px -10px rgba(20, 28, 38, 0.18),
             0 4px 10px -4px rgba(20, 28, 38, 0.08);
-        transition: transform var(--duration-slow) var(--ease-spring), box-shadow var(--duration-slow) ease;
-    }
-
-    @media (hover: hover) {
-        .profile-image:hover {
-            transform: scale(1.04);
-            box-shadow:
-                0 0 0 1px rgba(15, 23, 42, 0.1),
-                0 16px 34px -10px rgba(20, 28, 38, 0.22),
-                0 6px 14px -4px rgba(20, 28, 38, 0.1);
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .profile-image:hover {
-            transform: none;
-        }
     }
 
     .profile-name {
@@ -100,13 +83,13 @@
             color var(--duration-fast) ease;
 
         &:active {
-            transform: scale(0.95);
+            background: var(--surface-active-tint);
+            transform: scale(var(--press-scale-control));
         }
     }
 
     @media (hover: hover) {
         .social-link:hover {
-            transform: translateY(-1px) scale(1.06);
             background: var(--surface-hover-tint);
             color: var(--text-primary);
         }
@@ -133,10 +116,15 @@
             font-weight: 500;
             text-decoration-line: none;
 
-            &:hover,
             &:focus-visible {
                 text-decoration-line: underline;
             }
+        }
+    }
+
+    @media (hover: hover) {
+        .research-copy a:hover {
+            text-decoration-line: underline;
         }
     }
 
@@ -240,7 +228,6 @@
         padding: 2px;
         border-radius: var(--radius-logo);
         background: transparent;
-        transition: transform var(--duration-slow) var(--ease-out);
     }
 
     /* Circular university seals carry more visual mass than narrow vertical crests. */
@@ -259,18 +246,6 @@
         flex-direction: column;
         flex: 1;
         min-width: 0;
-    }
-
-    @media (hover: hover) {
-        .education-card:hover .education-logo-container {
-            transform: scale(1.04);
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .education-card:hover .education-logo-container {
-            transform: none;
-        }
     }
 
     .education-degree {

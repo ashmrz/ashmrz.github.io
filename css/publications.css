@@ -124,13 +124,13 @@
     @media (hover: hover) {
         .search-field:not(:focus-within):hover {
             background: var(--hover-bg);
-            border-color: rgba(60, 60, 67, 0.2);
+            border-color: var(--control-border-hover);
             box-shadow: inset 0 1px 0 var(--surface-highlight), 0 8px 24px var(--shadow-md);
         }
 
         .search-field.is-stuck:not(:focus-within):hover {
             background: rgba(255, 255, 255, 0.94);
-            border-color: rgba(60, 60, 67, 0.22);
+            border-color: var(--control-border-hover);
             box-shadow:
                 inset 0 1px 0 var(--surface-highlight),
                 0 10px 28px var(--shadow-md),
@@ -202,14 +202,15 @@
         }
 
         &:active {
-            transform: scale(0.9);
+            background: var(--surface-active-tint);
+            transform: scale(var(--press-scale-control));
         }
     }
 
     @media (hover: hover) {
         .search-clear-btn:hover {
-            background: var(--accent-soft);
-            color: var(--accent);
+            background: var(--surface-hover-tint);
+            color: var(--text-primary);
         }
     }
 
@@ -247,6 +248,10 @@
     .publication-card {
         padding: 0;
         border-radius: var(--radius-card);
+        /* Avoid nested backdrop-filter GPU stalls during tall mobile abstract expansion. */
+        contain: layout style;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
         cursor: default;
 
         &[hidden] {
@@ -258,8 +263,6 @@
         }
 
         &.is-expanded {
-            box-shadow: var(--shadow-card-expanded);
-
             .abstract-toggle {
                 color: var(--accent);
             }
@@ -269,29 +272,44 @@
             }
 
             .abstract-content {
-                grid-template-rows: 1fr;
+                height: auto;
                 opacity: 1;
                 visibility: visible;
-                transition-delay: 0s;
+            }
+        }
+    }
+
+    @media (hover: none) {
+        .publication-card {
+            transition: none;
+
+            &::after {
+                display: none;
             }
         }
     }
 
     @media (hover: hover) {
-        .publication-card:hover {
-            transform: translateY(-2px);
-            box-shadow: var(--shadow-card-hover);
+        .publication-card.is-expandable {
+            transition:
+                transform var(--duration-slow) var(--ease-out),
+                box-shadow var(--duration-slow) ease,
+                border-color var(--duration-slow) ease;
 
-            .video-media,
-            .image-media {
-                transform: scale(1.028);
+            &:hover {
+                transform: translateY(var(--card-hover-lift));
+                border-color: var(--card-border-hover);
+                box-shadow: var(--shadow-card-hover);
+            }
+
+            &:not(.is-expanded):hover:not(:has(.project-link:hover, .publication-media--interactive:hover)) .abstract-toggle {
+                color: var(--text-primary);
             }
         }
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .publication-card:hover .video-media,
-        .publication-card:hover .image-media {
+        .publication-card.is-expandable:hover {
             transform: none;
         }
     }
@@ -361,7 +379,6 @@
         line-height: var(--leading-snug);
         letter-spacing: var(--tracking-heading);
         text-wrap: balance;
-        transition: color var(--duration-slow) ease;
     }
 
     .publication-authors {
@@ -418,7 +435,8 @@
         }
 
         &:active {
-            transform: scale(0.95);
+            background: var(--accent-soft-hover);
+            transform: scale(var(--press-scale-control));
         }
     }
 
@@ -453,14 +471,24 @@
             color var(--duration-fast) ease;
 
         &:active {
-            transform: scale(0.95);
+            background: var(--surface-active-tint);
+            transform: scale(var(--press-scale-control));
         }
+    }
+
+    .publication-card.is-expanded .abstract-toggle:active {
+        background: var(--accent-soft-hover);
     }
 
     @media (hover: hover) {
         .abstract-toggle:hover {
             background: var(--surface-hover-tint);
             color: var(--text-primary);
+        }
+
+        .publication-card.is-expanded .abstract-toggle:hover {
+            background: var(--accent-soft);
+            color: var(--accent);
         }
     }
 
@@ -470,16 +498,12 @@
         transition: rotate var(--duration-slow) var(--ease-spring);
     }
 
-    /* Full-width abstract drawer animates 0fr -> 1fr so preview media keeps its 16:9 ratio. */
+    /* Full-width abstract drawer animated by single-read pixel height in js/publications/index.js. */
     .abstract-content {
-        display: grid;
-        grid-template-rows: 0fr;
+        height: 0;
+        overflow: hidden;
         opacity: 0;
         visibility: hidden;
-        transition:
-            grid-template-rows var(--duration-slow) var(--ease-out),
-            opacity var(--duration-base) ease,
-            visibility 0s linear var(--duration-slow);
 
         p {
             margin: 0;
@@ -488,7 +512,6 @@
             font-size: var(--type-ui);
             line-height: var(--leading-relaxed);
             text-align: left;
-            text-wrap: pretty;
             overflow-wrap: break-word;
         }
 
@@ -498,7 +521,6 @@
     }
 
     .abstract-inner {
-        min-height: 0;
         overflow: hidden;
     }
 
@@ -511,16 +533,23 @@
         align-items: center;
         justify-content: center;
         overflow: hidden;
+        contain: layout style paint;
+        isolation: isolate;
         background-color: var(--bg-gradient-end);
         background-position: center center;
         background-size: cover;
         background-repeat: no-repeat;
         border: 1px solid rgba(15, 23, 42, 0.065);
         border-radius: calc(var(--radius-card) - var(--space-2));
+        transition: border-color var(--duration-fast) ease;
     }
 
     .publication-media--interactive {
         cursor: zoom-in;
+
+        &:active .media-expand-hint {
+            transform: scale(var(--press-scale-control));
+        }
     }
 
     .media-expand-trigger {
@@ -561,9 +590,25 @@
     }
 
     @media (hover: hover) {
-        .publication-media--interactive:hover .media-expand-hint {
-            opacity: 1;
-            transform: scale(1);
+        .publication-media--interactive:hover {
+            border-color: var(--card-border-hover);
+
+            .media-expand-hint {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            .video-media,
+            .image-media {
+                transform: scale(1.025);
+            }
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .publication-media--interactive:hover .video-media,
+        .publication-media--interactive:hover .image-media {
+            transform: none;
         }
     }
 
@@ -578,14 +623,12 @@
         align-items: center;
         justify-content: center;
         border-radius: 50%;
-        background: var(--overlay-control-bg);
+        background: rgba(15, 23, 42, 0.72);
         color: #fff;
         font-size: var(--type-caption);
         opacity: 0;
         transform: scale(0.9);
         pointer-events: none;
-        -webkit-backdrop-filter: blur(var(--glass-blur-xs)) saturate(var(--glass-saturate));
-        backdrop-filter: blur(var(--glass-blur-xs)) saturate(var(--glass-saturate));
         transition: opacity var(--duration-fast) ease, transform var(--duration-base) var(--ease-spring);
     }
 
@@ -598,7 +641,7 @@
         object-fit: cover;
         object-position: center center;
         border-radius: inherit;
-        transition: transform 0.55s var(--ease-out), opacity var(--duration-base) ease;
+        transition: transform var(--duration-slow) var(--ease-out), opacity var(--duration-base) ease;
     }
 
     .video-media[data-poster]:not(.is-ready) {
@@ -634,13 +677,11 @@
         span {
             padding: 0.15rem 0.45rem;
             border-radius: var(--radius-pill);
-            background: rgba(15, 23, 42, 0.64);
+            background: rgba(15, 23, 42, 0.72);
             color: #fff;
             font-size: 0.625rem;
             font-weight: 600;
             line-height: 1.2;
-            -webkit-backdrop-filter: blur(var(--glass-blur-xs)) saturate(var(--glass-saturate));
-            backdrop-filter: blur(var(--glass-blur-xs)) saturate(var(--glass-saturate));
         }
     }
 

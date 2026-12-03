@@ -89,19 +89,22 @@
         cursor: pointer;
         -webkit-backdrop-filter: blur(var(--glass-blur-xs)) saturate(var(--glass-saturate));
         backdrop-filter: blur(var(--glass-blur-xs)) saturate(var(--glass-saturate));
+        box-shadow: inset 0 1px 0 var(--overlay-control-rim), 0 4px 14px rgba(0, 0, 0, 0.22);
         transition:
             transform var(--duration-base) var(--ease-spring),
-            background-color var(--duration-fast) ease;
+            background-color var(--duration-fast) ease,
+            box-shadow var(--duration-fast) ease;
 
         &:active {
-            transform: scale(0.94);
+            transform: scale(var(--press-scale-control));
         }
     }
 
     @media (hover: hover) {
         .lightbox-close:hover {
             background: var(--overlay-control-hover-bg);
-            transform: scale(1.06);
+            box-shadow: inset 0 1px 0 var(--overlay-control-rim-hover), 0 6px 20px rgba(0, 0, 0, 0.28);
+            transform: scale(var(--hover-scale-control));
         }
     }
 
@@ -128,9 +131,11 @@
         transform: translateY(-50%);
         -webkit-backdrop-filter: blur(var(--glass-blur-xs)) saturate(var(--glass-saturate));
         backdrop-filter: blur(var(--glass-blur-xs)) saturate(var(--glass-saturate));
+        box-shadow: inset 0 1px 0 var(--overlay-control-rim), 0 4px 14px rgba(0, 0, 0, 0.22);
         transition:
             transform var(--duration-base) var(--ease-spring),
             background-color var(--duration-fast) ease,
+            box-shadow var(--duration-fast) ease,
             opacity var(--duration-fast) ease;
 
         &[hidden] {
@@ -138,7 +143,7 @@
         }
 
         &:active {
-            transform: translateY(-50%) scale(0.92);
+            transform: translateY(-50%) scale(var(--press-scale-control));
         }
     }
 
@@ -153,7 +158,20 @@
     @media (hover: hover) {
         .lightbox-nav:hover {
             background: var(--overlay-control-hover-bg);
-            transform: translateY(-50%) scale(1.06);
+            box-shadow: inset 0 1px 0 var(--overlay-control-rim-hover), 0 6px 20px rgba(0, 0, 0, 0.28);
+            transform: translateY(-50%) scale(var(--hover-scale-control));
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .lightbox-close:hover,
+        .lightbox-close:active {
+            transform: none;
+        }
+
+        .lightbox-nav:hover,
+        .lightbox-nav:active {
+            transform: translateY(-50%);
         }
     }
 

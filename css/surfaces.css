@@ -10,16 +10,13 @@
         -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate-surface));
         backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate-surface));
         box-shadow: var(--shadow-card);
-        transition:
-            transform var(--duration-slow) var(--ease-out),
-            box-shadow var(--duration-slow) ease,
-            border-color var(--duration-slow) ease;
     }
 
     /* Hairline specular glass border shared by floating controls and content surfaces. */
     .nav-current::before,
     .nav-list::before,
     .search-field::before,
+    .timeline-control::before,
     .info-box::before,
     .surface-card::after {
         content: "";
@@ -43,15 +40,25 @@
         filter: none;
     }
 
-    .nav-current:hover::before,
-    .search-field:hover::before,
+    .nav-current.is-open::before,
     .search-field:focus-within::before {
         opacity: var(--specular-hover-opacity);
     }
 
-    .publication-card:hover::after,
-    .timeline-item:hover::after {
-        opacity: var(--specular-content-hover-opacity);
+    .timeline-control[aria-disabled="true"]::before {
+        opacity: 0;
+    }
+
+    @media (hover: hover) {
+        .nav-current:hover::before,
+        .search-field:hover::before,
+        .timeline-control:not([aria-disabled="true"]):hover::before {
+            opacity: var(--specular-hover-opacity);
+        }
+
+        .surface-card:hover::after {
+            opacity: var(--specular-content-hover-opacity);
+        }
     }
 
     /* Pointer-tracking neutral 1px specular border catch on desktop cards (no tinted fill). */
@@ -90,11 +97,20 @@
         box-shadow:
             0 0 0 0.5px rgba(15, 23, 42, 0.06),
             0 4px 20px rgba(15, 23, 42, 0.13);
+
+        &.is-open {
+            background: rgba(255, 255, 255, 0.86);
+            border-color: transparent;
+            box-shadow:
+                0 0 0 0.5px rgba(15, 23, 42, 0.08),
+                0 8px 26px rgba(15, 23, 42, 0.16);
+        }
     }
 
     @media (hover: hover) {
         .nav-current.has-liquid-glass:hover {
-            background: rgba(255, 255, 255, 0.84);
+            background: rgba(255, 255, 255, 0.86);
+            border-color: transparent;
             box-shadow:
                 0 0 0 0.5px rgba(15, 23, 42, 0.08),
                 0 8px 26px rgba(15, 23, 42, 0.16);
@@ -134,7 +150,8 @@
 
     @media (hover: hover) {
         .search-field.has-liquid-glass:not(:focus-within):hover {
-            background: rgba(255, 255, 255, 0.8);
+            background: rgba(255, 255, 255, 0.82);
+            border-color: transparent;
             box-shadow:
                 0 0 0 0.5px rgba(15, 23, 42, 0.09),
                 0 6px 22px rgba(15, 23, 42, 0.13);
@@ -142,6 +159,7 @@
 
         .search-field.has-liquid-glass.is-stuck:not(:focus-within):hover {
             background: rgba(255, 255, 255, 0.93);
+            border-color: transparent;
             box-shadow:
                 0 0 0 0.5px rgba(15, 23, 42, 0.1),
                 0 10px 28px rgba(15, 23, 42, 0.16);
@@ -173,6 +191,7 @@
 
         .search-field,
         .search-field.is-stuck,
+        .timeline-control,
         .info-box {
             background: var(--solid-control-bg);
         }
@@ -181,12 +200,11 @@
         .nav-list,
         .surface-card,
         .search-field,
+        .timeline-control,
         .info-box,
-        .media-expand-hint,
         .lightbox-close,
         .lightbox-nav,
-        .media-lightbox::backdrop,
-        .media-composite-label-cell span {
+        .media-lightbox::backdrop {
             -webkit-backdrop-filter: none;
             backdrop-filter: none;
         }
