@@ -23,8 +23,8 @@ const PROFILE = {
         "https://twitter.com/ashmrz10"
     ],
     education: [
-        { institution: "University of Toronto", degree: "PhD in Computer Science", time: "Sep 2021 - May 2025" },
-        { institution: "Sharif University of Technology", degree: "BSc in Computer Engineering", time: "Sep 2017 - Jun 2021" }
+        { institution: "University of Toronto", degree: "PhD in Computer Science" },
+        { institution: "Sharif University of Technology", degree: "BSc in Computer Engineering" }
     ],
     knowsAbout: [
         "World Foundation Models",
@@ -214,7 +214,7 @@ export function renderLlmsTxt({ papers, experience }) {
 
     lines.push("", "## Education", "");
     for (const item of PROFILE.education) {
-        lines.push(`- **${item.degree}**, ${item.institution} (${item.time})`);
+        lines.push(`- **${item.degree}**, ${item.institution}`);
     }
 
     lines.push("", `## Publications (${papers.length})`, "");

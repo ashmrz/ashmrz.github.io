@@ -465,17 +465,20 @@ test.describe("Website smoke, layout, and interaction checks", () => {
             const research = document.querySelector(".research-card")?.getBoundingClientRect();
             const portrait = document.querySelector(".profile-image")?.getBoundingClientRect();
             const nav = document.getElementById("nav-current")?.getBoundingClientRect();
-            return { profile, research, portrait, nav };
+            const eduCards = Array.from(document.querySelectorAll(".education-card")).map((card) => card.getBoundingClientRect());
+            return { profile, research, portrait, nav, eduCards };
         });
 
         expect(geometry.profile).toBeTruthy();
         expect(geometry.research).toBeTruthy();
         expect(geometry.portrait).toBeTruthy();
         expect(geometry.nav).toBeTruthy();
+        expect(geometry.eduCards).toHaveLength(2);
 
         if (isMobile) {
-            // Mobile: merged into a single seamless card with zero gap between profile and research.
+            // Mobile: merged hero card and stacked education cards.
             expect(Math.abs(geometry.research.top - geometry.profile.bottom)).toBeLessThanOrEqual(1);
+            expect(geometry.eduCards[1].top).toBeGreaterThanOrEqual(geometry.eduCards[0].bottom);
             const merged = await page.evaluate(() => {
                 const profileStyle = getComputedStyle(document.querySelector(".profile-card"));
                 const researchStyle = getComputedStyle(document.querySelector(".research-card"));
@@ -492,11 +495,13 @@ test.describe("Website smoke, layout, and interaction checks", () => {
             return;
         }
 
-        // Desktop: side-by-side equal-height bento cards with clear nav-to-portrait separation.
+        // Desktop: side-by-side equal-height bento cards, side-by-side education cards, and clear nav separation.
         expect(Math.abs(geometry.profile.top - geometry.research.top)).toBeLessThanOrEqual(2);
         expect(Math.abs(geometry.profile.height - geometry.research.height)).toBeLessThanOrEqual(2);
         expect(geometry.research.left).toBeGreaterThanOrEqual(geometry.profile.right);
         expect(geometry.portrait.left).toBeGreaterThanOrEqual(geometry.nav.right + 4);
+        expect(Math.abs(geometry.eduCards[0].top - geometry.eduCards[1].top)).toBeLessThanOrEqual(2);
+        expect(geometry.eduCards[1].left).toBeGreaterThanOrEqual(geometry.eduCards[0].right);
 
         const researchCard = page.locator(".research-card");
         await researchCard.hover({ position: { x: 80, y: 40 } });
