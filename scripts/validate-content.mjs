@@ -99,6 +99,10 @@ function validateExperience(experience) {
             problems.push(`${location}: logo_theme must be "monochrome" when present`);
         }
 
+        if (item.logo_size !== undefined && item.logo_size !== "inset") {
+            problems.push(`${location}: logo_size must be "inset" when present`);
+        }
+
         const yearMatch = typeof item.time === "string" ? item.time.match(/20\d{2}/) : null;
         if (yearMatch) {
             const startYear = Number(yearMatch[0]);

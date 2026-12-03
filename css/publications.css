@@ -100,7 +100,7 @@
             border-color var(--duration-fast) ease;
 
         &.is-stuck {
-            background: rgba(255, 255, 255, 0.8);
+            background: rgba(255, 255, 255, 0.9);
             box-shadow:
                 inset 0 1px 0 var(--surface-highlight),
                 0 8px 26px var(--shadow-md),
@@ -129,7 +129,7 @@
         }
 
         .search-field.is-stuck:not(:focus-within):hover {
-            background: rgba(255, 255, 255, 0.88);
+            background: rgba(255, 255, 255, 0.94);
             border-color: rgba(60, 60, 67, 0.22);
             box-shadow:
                 inset 0 1px 0 var(--surface-highlight),
@@ -260,10 +260,6 @@
         &.is-expanded {
             box-shadow: var(--shadow-card-expanded);
 
-            .publication-media {
-                border-radius: var(--radius-card) 0 var(--radius-logo) 0;
-            }
-
             .abstract-toggle {
                 color: var(--accent);
             }
@@ -283,7 +279,7 @@
 
     @media (hover: hover) {
         .publication-card:hover {
-            transform: translateY(-3px);
+            transform: translateY(-2px);
             box-shadow: var(--shadow-card-hover);
 
             .video-media,
@@ -302,15 +298,16 @@
 
     .publication-layout {
         display: grid;
-        grid-template-columns: clamp(240px, 26%, 360px) minmax(0, 1fr);
-        align-items: stretch;
+        grid-template-columns: clamp(248px, 26%, 368px) minmax(0, 1fr);
+        align-items: center;
         min-height: 0;
     }
 
     .publication-media-column {
         display: flex;
-        align-items: stretch;
+        align-items: center;
         justify-content: center;
+        padding: var(--space-2) 0 var(--space-2) var(--space-2);
         min-width: 0;
     }
 
@@ -322,8 +319,7 @@
 
     .publication-body {
         width: 100%;
-        padding: var(--space-card-block) var(--space-card-inline);
-        border-radius: 0 var(--radius-card) var(--radius-card) 0;
+        padding: var(--space-5) var(--space-6);
     }
 
     .publication-venue {
@@ -392,19 +388,19 @@
         flex-wrap: wrap;
         align-items: center;
         gap: var(--space-1) var(--space-3);
-        margin-top: 0.625rem;
+        margin-top: 0.75rem;
         margin-inline: calc(-1 * var(--space-2));
     }
 
     .project-link {
         display: inline-flex;
         align-items: center;
-        gap: 0.45rem;
-        padding: 0.35rem var(--space-2);
+        gap: 0.425rem;
+        padding: 0.325rem var(--space-2);
         border: none;
         border-radius: var(--radius-control);
         background: transparent;
-        color: var(--text-primary);
+        color: var(--text-secondary);
         font-size: var(--type-ui);
         font-weight: 500;
         line-height: var(--leading-snug);
@@ -416,8 +412,9 @@
             color var(--duration-fast) ease;
 
         .icon {
-            color: var(--accent);
+            color: var(--text-tertiary);
             margin-right: -0.01em;
+            transition: color var(--duration-fast) ease;
         }
 
         &:active {
@@ -429,34 +426,47 @@
         .project-link:hover {
             background: var(--accent-soft);
             color: var(--accent);
+
+            .icon {
+                color: var(--accent);
+            }
         }
     }
 
     .abstract-toggle {
-        display: block;
-        width: 100%;
-        margin-top: 0.625rem;
-        padding: 0.45rem var(--space-4);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.325rem var(--space-2);
         border: none;
         border-radius: var(--radius-control);
-        background: none;
+        background: transparent;
         color: var(--text-tertiary);
         font-size: var(--type-ui);
-        text-align: center;
+        font-weight: 500;
+        line-height: var(--leading-snug);
+        letter-spacing: -0.01em;
         cursor: pointer;
-        transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease;
+        transition:
+            transform var(--duration-base) var(--ease-spring),
+            background-color var(--duration-fast) ease,
+            color var(--duration-fast) ease;
+
+        &:active {
+            transform: scale(0.95);
+        }
     }
 
     @media (hover: hover) {
         .abstract-toggle:hover {
-            background: var(--accent-soft);
-            color: var(--accent);
+            background: var(--surface-hover-tint);
+            color: var(--text-primary);
         }
     }
 
     .abstract-chevron {
         color: currentColor;
-        vertical-align: -2px;
+        font-size: 0.72em;
         transition: rotate var(--duration-slow) var(--ease-spring);
     }
 
@@ -481,6 +491,10 @@
             text-wrap: pretty;
             overflow-wrap: break-word;
         }
+
+        a {
+            overflow-wrap: anywhere;
+        }
     }
 
     .abstract-inner {
@@ -488,11 +502,10 @@
         overflow: hidden;
     }
 
-    /* Preview media, 2x2 composite captions, and expand hint */
+    /* Concentric inset preview media frame, 2x2 composite captions, and expand hint */
     .publication-media {
         position: relative;
         width: 100%;
-        min-height: 100%;
         aspect-ratio: 16 / 9;
         display: flex;
         align-items: center;
@@ -502,8 +515,8 @@
         background-position: center center;
         background-size: cover;
         background-repeat: no-repeat;
-        border-radius: var(--radius-card) 0 0 var(--radius-card);
-        transition: border-radius var(--duration-slow) var(--ease-out);
+        border: 1px solid rgba(15, 23, 42, 0.065);
+        border-radius: calc(var(--radius-card) - var(--space-2));
     }
 
     .publication-media--interactive {
@@ -697,17 +710,16 @@
             grid-template-columns: minmax(0, 1fr);
         }
 
-        .publication-body {
-            border-radius: 0 0 var(--radius-card) var(--radius-card);
+        .publication-media-column {
+            padding: var(--space-2) var(--space-2) 0;
         }
 
-        .publication-card .publication-media,
-        .publication-card.is-expanded .publication-media {
-            border-radius: var(--radius-card) var(--radius-card) 0 0;
+        .publication-body {
+            padding: var(--space-4) var(--space-card-inline) var(--space-5);
         }
 
         .abstract-content p {
-            padding: var(--space-2) var(--space-card-inline) var(--space-card-block);
+            padding: var(--space-2) var(--space-card-inline) var(--space-5);
         }
     }
 

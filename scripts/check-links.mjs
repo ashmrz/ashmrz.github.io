@@ -5,6 +5,7 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { extractTextUrls } from "./render-content.mjs";
 import { loadContent, repositoryRoot } from "./site-content.mjs";
 
 const CONCURRENCY = 6;
@@ -41,6 +42,9 @@ async function collectExternalUrls() {
         const label = `papers[${index}] (${paper.title.slice(0, 32)})`;
         if (paper.url) record(paper.url, label);
         if (paper.paper) record(paper.paper, label);
+        for (const abstractUrl of extractTextUrls(paper.abstract)) {
+            record(abstractUrl, `${label} abstract`);
+        }
     });
 
     const html = await readFile(path.join(repositoryRoot, "index.html"), "utf8");

@@ -85,7 +85,7 @@
     }
 
     .nav-current.has-liquid-glass {
-        background: rgba(255, 255, 255, 0.44);
+        background: rgba(255, 255, 255, 0.72);
         border-color: transparent;
         box-shadow:
             0 0 0 0.5px rgba(15, 23, 42, 0.06),
@@ -94,7 +94,7 @@
 
     @media (hover: hover) {
         .nav-current.has-liquid-glass:hover {
-            background: rgba(255, 255, 255, 0.56);
+            background: rgba(255, 255, 255, 0.84);
             box-shadow:
                 0 0 0 0.5px rgba(15, 23, 42, 0.08),
                 0 8px 26px rgba(15, 23, 42, 0.16);
@@ -102,7 +102,7 @@
     }
 
     .nav-list.has-liquid-glass {
-        background: rgba(255, 255, 255, 0.72);
+        background: rgba(255, 255, 255, 0.84);
         border-color: transparent;
         box-shadow:
             0 0 0 0.5px rgba(15, 23, 42, 0.07),
@@ -110,21 +110,21 @@
     }
 
     .search-field.has-liquid-glass {
-        background: rgba(255, 255, 255, 0.56);
+        background: rgba(255, 255, 255, 0.68);
         border-color: transparent;
         box-shadow:
             0 0 0 0.5px rgba(15, 23, 42, 0.06),
             0 4px 18px rgba(15, 23, 42, 0.1);
 
         &.is-stuck {
-            background: rgba(255, 255, 255, 0.72);
+            background: rgba(255, 255, 255, 0.88);
             box-shadow:
-                0 0 0 0.5px rgba(15, 23, 42, 0.08),
-                0 8px 24px rgba(15, 23, 42, 0.13);
+                0 0 0 0.5px rgba(15, 23, 42, 0.09),
+                0 8px 26px rgba(15, 23, 42, 0.14);
         }
 
         &:focus-within {
-            background: rgba(255, 255, 255, 0.88);
+            background: rgba(255, 255, 255, 0.95);
             border-color: transparent;
             box-shadow:
                 0 0 0 0.5px rgba(15, 23, 42, 0.12),
@@ -134,14 +134,14 @@
 
     @media (hover: hover) {
         .search-field.has-liquid-glass:not(:focus-within):hover {
-            background: rgba(255, 255, 255, 0.72);
+            background: rgba(255, 255, 255, 0.8);
             box-shadow:
                 0 0 0 0.5px rgba(15, 23, 42, 0.09),
                 0 6px 22px rgba(15, 23, 42, 0.13);
         }
 
         .search-field.has-liquid-glass.is-stuck:not(:focus-within):hover {
-            background: rgba(255, 255, 255, 0.82);
+            background: rgba(255, 255, 255, 0.93);
             box-shadow:
                 0 0 0 0.5px rgba(15, 23, 42, 0.1),
                 0 10px 28px rgba(15, 23, 42, 0.16);

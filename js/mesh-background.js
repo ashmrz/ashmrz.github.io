@@ -26,7 +26,7 @@ const FRAGMENT_SHADER_SOURCE = `
     const vec3 COLOR_PEARL = vec3(0.969, 0.974, 0.986);
     const vec3 COLOR_SKY = vec3(0.902, 0.933, 0.984);
     const vec3 COLOR_PERIWINKLE = vec3(0.933, 0.941, 0.980);
-    const vec3 COLOR_BLUSH = vec3(0.965, 0.949, 0.965);
+    const vec3 COLOR_BLUSH = vec3(0.962, 0.957, 0.972);
     const vec3 COLOR_SLATE = vec3(0.925, 0.937, 0.957);
 
     mat2 rotate2d(float angle) {
@@ -65,7 +65,7 @@ const FRAGMENT_SHADER_SOURCE = `
         float weight0 = exp(-dot(warped - spot0, warped - spot0) * 1.65);
         float weight1 = exp(-dot(warped - spot1, warped - spot1) * 1.85);
         float weight2 = exp(-dot(warped - spot2, warped - spot2) * 1.75);
-        float weight3 = 0.72 * exp(-dot(warped - spot3, warped - spot3) * 2.15);
+        float weight3 = 0.45 * exp(-dot(warped - spot3, warped - spot3) * 2.15);
         float weight4 = exp(-dot(warped - spot4, warped - spot4) * 1.60);
 
         float totalWeight = weight0 + weight1 + weight2 + weight3 + weight4 + 0.001;

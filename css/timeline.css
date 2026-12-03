@@ -112,24 +112,26 @@
     .timeline-controls {
         display: flex;
         flex: none;
-        gap: var(--space-1);
+        gap: var(--space-2);
     }
 
     .timeline-control {
-        width: 36px;
-        height: 36px;
+        width: 34px;
+        height: 34px;
         display: flex;
         align-items: center;
         justify-content: center;
-        border: none;
+        border: 1px solid rgba(15, 23, 42, 0.08);
         border-radius: 50%;
-        background: transparent;
+        background: rgba(255, 255, 255, 0.72);
         color: var(--text-primary);
-        font-size: var(--type-ui);
+        font-size: var(--type-meta);
+        box-shadow: inset 0 1px 0 var(--surface-highlight), 0 1px 3px rgba(15, 23, 42, 0.05);
         cursor: pointer;
         transition:
             transform var(--duration-base) var(--ease-spring),
             background-color var(--duration-fast) ease,
+            border-color var(--duration-fast) ease,
             opacity var(--duration-fast) ease;
 
         &:not([aria-disabled="true"]):active {
@@ -137,16 +139,17 @@
         }
 
         &[aria-disabled="true"] {
-            opacity: 0.28;
+            opacity: 0.34;
             cursor: default;
             transform: none;
-            background: transparent;
+            box-shadow: none;
         }
     }
 
     @media (hover: hover) {
         .timeline-control:not([aria-disabled="true"]):hover {
-            background: var(--surface-hover-tint);
+            background: rgba(255, 255, 255, 0.96);
+            border-color: rgba(15, 23, 42, 0.14);
         }
     }
 
@@ -155,12 +158,17 @@
         gap: var(--space-6);
         width: max-content;
         padding: var(--timeline-bleed-top) var(--timeline-bleed-inline) var(--timeline-bleed-bottom);
+        transform: translateZ(0);
     }
 
     .timeline-item {
         display: flex;
         align-items: center;
         flex: none;
+        /* Avoid backdrop-filter readback flashes inside the masked horizontal scrollport. */
+        contain: layout style;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
         padding: var(--space-4) var(--space-card-inline);
         border-radius: var(--radius-card);
         /* Fallback min-width before container query units leave 3rem for an adjacent peek. */
@@ -228,7 +236,7 @@
         justify-content: center;
         padding: var(--space-2);
         border-radius: var(--radius-logo);
-        background: #ffffff;
+        background: transparent;
         transition: transform var(--duration-slow) var(--ease-out);
     }
 
@@ -238,6 +246,11 @@
         .experience-logo {
             filter: invert(1);
         }
+    }
+
+    /* Full-bleed solid square marks carry stronger visual mass than open logos. */
+    .experience-logo-container--inset {
+        padding: 0.9rem;
     }
 
     .experience-logo {

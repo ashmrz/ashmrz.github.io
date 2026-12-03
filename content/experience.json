@@ -33,7 +33,8 @@
       "company": "Snap Inc.",
       "time": "Feb 2025 - Jan 2026",
       "logo": "/media/logos/snap_180.webp",
-      "logo_bg": "transparent"
+      "logo_bg": "transparent",
+      "logo_size": "inset"
     },
     {
       "title": "Senior Gen AI Research Scientist",

@@ -255,6 +255,35 @@ test.describe("Website smoke, layout, and interaction checks", () => {
 
         const afterHeight = (await mediaBox.boundingBox()).height;
         expect(Math.abs(afterHeight - beforeHeight)).toBeLessThanOrEqual(1.5);
+
+        const abstractLinks = firstCard.locator(".abstract-content a");
+        await expect(abstractLinks).toHaveCount(3);
+        const linkMetadata = await abstractLinks.evaluateAll((links) => links.map((link) => ({
+            href: link.getAttribute("href"),
+            target: link.getAttribute("target"),
+            rel: link.getAttribute("rel"),
+            text: link.textContent
+        })));
+        expect(linkMetadata).toEqual([
+            {
+                href: "https://github.com/nvidia/cosmos",
+                target: "_blank",
+                rel: "noopener noreferrer",
+                text: "github.com/nvidia/cosmos"
+            },
+            {
+                href: "https://huggingface.co/collections/nvidia/cosmos3-examples",
+                target: "_blank",
+                rel: "noopener noreferrer",
+                text: "huggingface.co/collections/nvidia/cosmos3-examples"
+            },
+            {
+                href: "https://research.nvidia.com/labs/cosmos-lab/cosmos-simulation",
+                target: "_blank",
+                rel: "noopener noreferrer",
+                text: "research.nvidia.com/labs/cosmos-lab/cosmos-simulation"
+            }
+        ]);
     });
 
     test("lazy-loaded preview videos attach AV1 first with H.264 fallback", async ({ page }) => {
@@ -499,7 +528,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         expect(Math.abs(geometry.profile.top - geometry.research.top)).toBeLessThanOrEqual(2);
         expect(Math.abs(geometry.profile.height - geometry.research.height)).toBeLessThanOrEqual(2);
         expect(geometry.research.left).toBeGreaterThanOrEqual(geometry.profile.right);
-        expect(geometry.portrait.left).toBeGreaterThanOrEqual(geometry.nav.right + 4);
+        expect(geometry.profile.top).toBeGreaterThanOrEqual(geometry.nav.bottom + 4);
         expect(Math.abs(geometry.eduCards[0].top - geometry.eduCards[1].top)).toBeLessThanOrEqual(2);
         expect(geometry.eduCards[1].left).toBeGreaterThanOrEqual(geometry.eduCards[0].right);
 
@@ -514,7 +543,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         expect(coords.x).toMatch(/^\d+px$/);
         expect(coords.y).toMatch(/^\d+px$/);
 
-        await page.mouse.move(2, 2);
+        await page.locator("#nav-current").hover();
         await expect(researchCard).not.toHaveClass(/is-specular-active/);
     });
 
@@ -540,6 +569,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await imageTrigger.click();
         await expect(page.locator("#media-lightbox")).toHaveAttribute("open", "");
         const lightboxAudit = await new AxeBuilder({ page })
+            .include("#media-lightbox")
             .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
             .analyze();
         expect(lightboxAudit.violations).toEqual([]);

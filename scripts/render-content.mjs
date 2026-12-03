@@ -7,6 +7,9 @@ import { getAv1Path, getPosterPath, isVideo } from "./site-content.mjs";
 const HIGHLIGHTED_AUTHOR = "Ashkan Mirzaei";
 const PAPER_URL_PATTERNS = [/^https?:\/\/(www\.)?arxiv\.org\//i, /\.pdf(?:[?#].*)?$/i];
 const VENUE_HONOR_PATTERN = /^(.+?)\s*\(([^()]+)\)\s*$/;
+const ABSTRACT_URL_PATTERN = /https?:\/\/[^\s<>"]+/g;
+const TRAILING_PUNCTUATION_PATTERN = /[.,;:!?]$/;
+const CLOSING_DELIMITERS = { ")": "(", "]": "[", "}": "{" };
 
 const HTML_ESCAPES = {
     "&": "&amp;",
@@ -75,33 +78,107 @@ function renderMedia(paper) {
     return `<div class="publication-media publication-media--interactive" data-lightbox-trigger>${mediaMarkup}<button type="button" class="media-expand-trigger" aria-label="Expand preview: ${title}"><span class="media-expand-hint" aria-hidden="true">${renderIcon("expand")}</span></button></div>`;
 }
 
-function renderLinks(paper) {
-    const links = [];
+function renderLinks(paper, index) {
+    const items = [];
 
     if (paper.url) {
         const isPaper = isPaperUrl(paper.url);
         const label = isPaper ? "Paper" : "Project Page";
         const icon = isPaper ? "file-lines" : "up-right-from-square";
         const paperAttr = paper.url === paper.paper ? " data-paper-link" : "";
-        links.push(`<a href="${escapeHtml(paper.url)}" target="_blank" rel="noopener noreferrer" class="project-link" aria-label="${label} (opens in a new tab)"${paperAttr}>${renderIcon(icon)}${label}</a>`);
+        items.push(`<a href="${escapeHtml(paper.url)}" target="_blank" rel="noopener noreferrer" class="project-link" aria-label="${label} (opens in a new tab)"${paperAttr}>${renderIcon(icon)}${label}</a>`);
     }
 
     if (paper.paper && paper.paper !== paper.url) {
-        links.push(`<a href="${escapeHtml(paper.paper)}" target="_blank" rel="noopener noreferrer" class="project-link" aria-label="Paper (opens in a new tab)" data-paper-link>${renderIcon("file-lines")}Paper</a>`);
+        items.push(`<a href="${escapeHtml(paper.paper)}" target="_blank" rel="noopener noreferrer" class="project-link" aria-label="Paper (opens in a new tab)" data-paper-link>${renderIcon("file-lines")}Paper</a>`);
     }
 
-    if (links.length === 0) return "";
-    return `<div class="publication-links">${links.join("")}</div>`;
+    if (paper.abstract) {
+        items.push(`<button type="button" class="abstract-toggle" aria-expanded="false" aria-controls="abstract-${index}" aria-label="Abstract: ${escapeHtml(paper.title)}">Abstract${renderIcon("chevron-down", "abstract-chevron")}</button>`);
+    }
+
+    if (items.length === 0) return "";
+    return `<div class="publication-links">${items.join("")}</div>`;
 }
 
-function renderAbstractToggle(paper, index) {
-    if (!paper.abstract) return "";
-    return `<button type="button" class="abstract-toggle" aria-expanded="false" aria-controls="abstract-${index}" aria-label="Abstract: ${escapeHtml(paper.title)}">${renderIcon("chevron-down", "abstract-chevron")}</button>`;
+function splitUrlAndTrailingPunctuation(rawUrl) {
+    let url = rawUrl;
+    let trailing = "";
+
+    while (url.length > 0) {
+        const last = url[url.length - 1];
+        if (TRAILING_PUNCTUATION_PATTERN.test(last)) {
+            url = url.slice(0, -1);
+            trailing = last + trailing;
+            continue;
+        }
+
+        const opener = CLOSING_DELIMITERS[last];
+        if (opener) {
+            const openCount = url.split(opener).length - 1;
+            const closeCount = url.split(last).length - 1;
+            if (closeCount > openCount) {
+                url = url.slice(0, -1);
+                trailing = last + trailing;
+                continue;
+            }
+        }
+        break;
+    }
+
+    return { url, trailing };
+}
+
+function isSafeHttpUrl(candidate) {
+    try {
+        const parsed = new URL(candidate);
+        return parsed.protocol === "https:" || parsed.protocol === "http:";
+    } catch {
+        return false;
+    }
+}
+
+/** Extracts validated HTTP(S) URLs from plain text (for build-time link checking). */
+export function extractTextUrls(text) {
+    if (typeof text !== "string" || !text) return [];
+    const found = [];
+
+    for (const match of text.matchAll(ABSTRACT_URL_PATTERN)) {
+        const { url } = splitUrlAndTrailingPunctuation(match[0]);
+        if (isSafeHttpUrl(url)) found.push(url);
+    }
+
+    return found;
+}
+
+function renderAbstractText(text) {
+    let html = "";
+    let lastIndex = 0;
+
+    for (const match of text.matchAll(ABSTRACT_URL_PATTERN)) {
+        const start = match.index;
+        const { url, trailing } = splitUrlAndTrailingPunctuation(match[0]);
+
+        html += escapeHtml(text.slice(lastIndex, start));
+
+        if (isSafeHttpUrl(url)) {
+            const display = url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+            html += `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(display)} (opens in a new tab)">${escapeHtml(display)}</a>`;
+            html += escapeHtml(trailing);
+        } else {
+            html += escapeHtml(match[0]);
+        }
+
+        lastIndex = start + match[0].length;
+    }
+
+    html += escapeHtml(text.slice(lastIndex));
+    return html;
 }
 
 function renderAbstract(paper, index) {
     if (!paper.abstract) return "";
-    return `<div class="abstract-content" id="abstract-${index}"><div class="abstract-inner"><p>${escapeHtml(paper.abstract)}</p></div></div>`;
+    return `<div class="abstract-content" id="abstract-${index}"><div class="abstract-inner"><p>${renderAbstractText(paper.abstract)}</p></div></div>`;
 }
 
 function renderPublication(paper, index) {
@@ -120,8 +197,7 @@ function renderPublication(paper, index) {
                     <h3 class="publication-title">${escapeHtml(paper.title)}</h3>
                     <p class="publication-authors">${renderAuthors(paper.authors)}</p>
                     ${renderAuthorsNote(paper)}
-                    ${renderLinks(paper)}
-                    ${renderAbstractToggle(paper, index)}
+                    ${renderLinks(paper, index)}
                 </div>
             </div>
         </div>
@@ -145,14 +221,18 @@ export function renderPublications(papers) {
 
 function renderExperienceItem(item) {
     const isMonochrome = item.logo_theme === "monochrome";
-    const tileClass = `experience-logo-container${isMonochrome ? " experience-logo-container--monochrome" : ""}`;
+    const tileClass = [
+        "experience-logo-container",
+        isMonochrome ? "experience-logo-container--monochrome" : "",
+        item.logo_size === "inset" ? "experience-logo-container--inset" : ""
+    ].filter(Boolean).join(" ");
     const backgroundStyle = item.logo_bg ? ` style="background-color: ${escapeHtml(item.logo_bg)}"` : "";
     const autoBackgroundAttr = item.logo_bg || isMonochrome ? "" : " data-auto-background";
 
     return `<article class="surface-card timeline-item">
         <div class="experience-item-layout">
             <div class="${tileClass}"${backgroundStyle}>
-                <img src="${escapeHtml(item.logo)}" alt="${escapeHtml(item.company)}" class="experience-logo" width="88" height="88" loading="lazy" decoding="async"${autoBackgroundAttr}>
+                <img src="${escapeHtml(item.logo)}" alt="${escapeHtml(item.company)}" class="experience-logo" width="88" height="88" decoding="async"${autoBackgroundAttr}>
             </div>
             <div>
                 <h3>${escapeHtml(item.company)}</h3>
