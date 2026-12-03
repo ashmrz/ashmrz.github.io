@@ -262,7 +262,7 @@
             grid-template-columns: 1fr;
             gap: 0;
             background: var(--card-bg);
-            border: 1px solid var(--card-border);
+            border: none;
             border-radius: var(--radius-card);
             -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate-surface));
             backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate-surface));

@@ -641,6 +641,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await timelineItem.scrollIntoViewIfNeeded();
         await timelineItem.hover();
         expect(await timelineItem.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+        expect(await timelineItem.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
         expect(await timelineItem.locator(".experience-logo-container").evaluate((el) => getComputedStyle(el).transform)).toBe("none");
 
         const educationCard = page.locator(".education-card").first();

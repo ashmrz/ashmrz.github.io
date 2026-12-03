@@ -293,12 +293,10 @@
         .publication-card.is-expandable {
             transition:
                 transform var(--duration-slow) var(--ease-out),
-                box-shadow var(--duration-slow) ease,
-                border-color var(--duration-slow) ease;
+                box-shadow var(--duration-slow) ease;
 
             &:hover {
                 transform: translateY(var(--card-hover-lift));
-                border-color: var(--card-border-hover);
                 box-shadow: var(--shadow-card-hover);
             }
 

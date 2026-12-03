@@ -5,7 +5,7 @@
         overflow: hidden;
         contain: layout style paint;
         background: var(--card-bg);
-        border: 1px solid var(--card-border);
+        border: none;
         border-radius: var(--radius-card);
         -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate-surface));
         backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate-surface));
@@ -61,23 +61,19 @@
         }
     }
 
-    /* Pointer-tracking neutral 1px specular border catch on desktop cards (no tinted fill). */
+    /* Pointer-tracking luminous 1px specular border catch overlaid on the exact card hairline. */
     @media (hover: hover) and (pointer: fine) {
         .surface-card.is-specular-active::after {
             opacity: 1;
             background:
                 radial-gradient(
-                    220px circle at var(--specular-x, 50%) var(--specular-y, 50%),
-                    rgba(15, 23, 42, 0.24) 0%,
-                    rgba(15, 23, 42, 0.08) 42%,
-                    transparent 72%
+                    240px circle at var(--specular-x, 50%) var(--specular-y, 50%),
+                    rgba(255, 255, 255, 0.96) 0%,
+                    rgba(216, 232, 255, 0.56) 36%,
+                    rgba(148, 178, 224, 0.16) 62%,
+                    transparent 82%
                 ),
-                linear-gradient(
-                    135deg,
-                    rgba(255, 255, 255, 0.3),
-                    rgba(60, 60, 67, 0.05) 55%,
-                    rgba(255, 255, 255, 0.16)
-                );
+                var(--specular-rim);
         }
     }
 
