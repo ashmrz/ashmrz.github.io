@@ -1,8 +1,20 @@
 @layer components {
-    /* Home profile card */
+    /* Adaptive editorial hero bento (profile + research balanced to minimize whitespace) */
+    .hero-grid {
+        display: grid;
+        grid-template-columns: minmax(320px, 1fr) minmax(min(100%, 520px), 1.05fr);
+        gap: var(--space-4);
+        align-items: stretch;
+    }
+
     .profile-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
         border-radius: var(--radius-hero);
-        padding: 2.25rem 2.5rem;
+        padding: 1.75rem 2rem;
     }
 
     .profile-header {
@@ -11,8 +23,8 @@
 
     .profile-image {
         display: block;
-        width: 140px;
-        height: 140px;
+        width: 128px;
+        height: 128px;
         margin: 0 auto var(--space-3);
         border-radius: 50%;
         object-fit: cover;
@@ -41,43 +53,33 @@
 
     .profile-name {
         margin: 0 0 var(--space-1);
-        font-size: var(--type-display);
-        line-height: 1.1;
+        font-size: clamp(1.65rem, 1.35rem + 0.9vw, 2.05rem);
+        line-height: 1.12;
         letter-spacing: var(--tracking-display);
     }
 
     .profile-focus {
-        margin: var(--space-1) 0;
+        margin: var(--space-1) auto;
         color: var(--text-tertiary);
         font-size: var(--type-body-sm);
         font-weight: 500;
         line-height: var(--leading-normal);
+        text-wrap: balance;
     }
 
     .profile-company {
         margin: 0.125rem 0 0;
         color: var(--text-secondary);
         font-size: var(--type-ui);
-        line-height: var(--leading-normal);
-    }
-
-    .profile-interests {
-        margin-top: var(--space-3);
-        text-align: center;
-    }
-
-    .profile-interests-label {
-        margin: 0 0 var(--space-2);
-        color: var(--text-tertiary);
-        font-size: var(--type-ui);
         font-weight: 500;
+        line-height: var(--leading-normal);
     }
 
     .social-links {
         display: flex;
         justify-content: center;
         gap: var(--space-2);
-        margin-top: 1.125rem;
+        margin-top: 0.875rem;
     }
 
     .social-link {
@@ -110,9 +112,41 @@
         }
     }
 
+    .research-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: var(--space-4);
+        border-radius: var(--radius-hero);
+        padding: 1.75rem 2.25rem;
+    }
+
+    .research-copy {
+        margin: 0;
+        color: var(--text-secondary);
+        font-size: var(--type-body);
+        line-height: 1.76;
+        text-align: left;
+        text-wrap: pretty;
+    }
+
+    .hero-interests {
+        display: flex;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 0.125rem 0.5rem;
+    }
+
+    .profile-interests-label {
+        margin: 0;
+        color: var(--text-tertiary);
+        font-size: var(--type-meta);
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
     .hobby-list {
         display: flex;
-        justify-content: center;
         flex-wrap: wrap;
         gap: 0.125rem 0.375rem;
         color: var(--text-tertiary);
@@ -157,17 +191,9 @@
         margin-right: var(--space-2);
     }
 
-    /* Research and Education cards */
+    /* Education and generic section cards */
     .section-card {
         padding: var(--space-card-block) var(--space-card-inline);
-    }
-
-    .research-copy {
-        margin: 0;
-        color: var(--text-secondary);
-        line-height: var(--leading-relaxed);
-        text-align: left;
-        text-wrap: pretty;
     }
 
     .education-list {
@@ -259,9 +285,73 @@
         font-variant-numeric: tabular-nums;
     }
 
+    @media (width <= 900px) {
+        .hero-grid {
+            position: relative;
+            overflow: hidden;
+            grid-template-columns: 1fr;
+            gap: 0;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-card);
+            -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate-surface));
+            backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate-surface));
+            box-shadow: var(--shadow-card);
+        }
+
+        .hero-grid::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            padding: 1px;
+            border-radius: inherit;
+            background: var(--specular-rim);
+            opacity: var(--specular-content-opacity);
+            pointer-events: none;
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+        }
+
+        .profile-card,
+        .research-card {
+            overflow: visible;
+            contain: none;
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            -webkit-backdrop-filter: none;
+            backdrop-filter: none;
+            box-shadow: none;
+        }
+
+        .hero-grid > .surface-card::after {
+            display: none;
+        }
+
+        .profile-card {
+            padding: 2rem 2rem var(--space-4);
+        }
+
+        .research-card {
+            padding: var(--space-2) 2rem 2rem;
+        }
+    }
+
     @media (width <= 768px) {
         .profile-card {
-            padding: 1.75rem var(--space-6);
+            padding: 1.75rem var(--space-5) var(--space-4);
+        }
+
+        .research-card {
+            padding: var(--space-2) var(--space-5) 1.625rem;
+        }
+
+        .hero-interests {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: var(--space-1);
         }
 
         .profile-image {

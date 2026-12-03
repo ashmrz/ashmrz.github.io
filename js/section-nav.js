@@ -1,4 +1,5 @@
 function getSectionTitle(section) {
+    if (section.dataset.navTitle) return section.dataset.navTitle.trim();
     const heading = section.querySelector("h2");
     if (heading) return heading.textContent.trim();
     return section.id.charAt(0).toUpperCase() + section.id.slice(1);

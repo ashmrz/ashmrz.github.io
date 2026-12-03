@@ -76,7 +76,12 @@ test.describe("Website smoke, layout, and interaction checks", () => {
 
         const navList = page.locator("#nav-list");
         await expect(navList).toBeVisible();
-        await expect(navList.locator("button.nav-item")).toHaveCount(5);
+        await expect(navList.locator("button.nav-item")).toHaveText([
+            "Home",
+            "Experience",
+            "Education",
+            "Publications"
+        ]);
 
         await navList.getByRole("button", { name: "Publications" }).click();
         await expect(navToggle).toHaveAttribute("aria-expanded", "false");
@@ -450,6 +455,62 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         expect(await sitemapRes.text()).toContain("<loc>https://ashmrz.github.io/</loc>");
         expect(notFoundRes.ok()).toBe(true);
         expect(await notFoundRes.text()).toContain("Page not found");
+    });
+
+    test("renders asymmetric bento hero on desktop, stacked on mobile, with pointer-tracking specular rim", async ({ page, isMobile }) => {
+        await page.goto("/");
+
+        const geometry = await page.evaluate(() => {
+            const profile = document.querySelector(".profile-card")?.getBoundingClientRect();
+            const research = document.querySelector(".research-card")?.getBoundingClientRect();
+            const portrait = document.querySelector(".profile-image")?.getBoundingClientRect();
+            const nav = document.getElementById("nav-current")?.getBoundingClientRect();
+            return { profile, research, portrait, nav };
+        });
+
+        expect(geometry.profile).toBeTruthy();
+        expect(geometry.research).toBeTruthy();
+        expect(geometry.portrait).toBeTruthy();
+        expect(geometry.nav).toBeTruthy();
+
+        if (isMobile) {
+            // Mobile: merged into a single seamless card with zero gap between profile and research.
+            expect(Math.abs(geometry.research.top - geometry.profile.bottom)).toBeLessThanOrEqual(1);
+            const merged = await page.evaluate(() => {
+                const profileStyle = getComputedStyle(document.querySelector(".profile-card"));
+                const researchStyle = getComputedStyle(document.querySelector(".research-card"));
+                const gridStyle = getComputedStyle(document.querySelector(".hero-grid"));
+                return {
+                    profileShadow: profileStyle.boxShadow,
+                    researchShadow: researchStyle.boxShadow,
+                    gridShadow: gridStyle.boxShadow
+                };
+            });
+            expect(merged.profileShadow).toBe("none");
+            expect(merged.researchShadow).toBe("none");
+            expect(merged.gridShadow).not.toBe("none");
+            return;
+        }
+
+        // Desktop: side-by-side equal-height bento cards with clear nav-to-portrait separation.
+        expect(Math.abs(geometry.profile.top - geometry.research.top)).toBeLessThanOrEqual(2);
+        expect(Math.abs(geometry.profile.height - geometry.research.height)).toBeLessThanOrEqual(2);
+        expect(geometry.research.left).toBeGreaterThanOrEqual(geometry.profile.right);
+        expect(geometry.portrait.left).toBeGreaterThanOrEqual(geometry.nav.right + 4);
+
+        const researchCard = page.locator(".research-card");
+        await researchCard.hover({ position: { x: 80, y: 40 } });
+
+        await expect(researchCard).toHaveClass(/is-specular-active/);
+        const coords = await researchCard.evaluate((el) => ({
+            x: el.style.getPropertyValue("--specular-x"),
+            y: el.style.getPropertyValue("--specular-y")
+        }));
+        expect(coords.x).toMatch(/^\d+px$/);
+        expect(coords.y).toMatch(/^\d+px$/);
+
+        await page.mouse.move(2, 2);
+        await expect(researchCard).not.toHaveClass(/is-specular-active/);
     });
 
     test("passes automated WCAG 2.1/2.2 AA accessibility checks across page, nav popover, and lightbox", async ({ page }) => {

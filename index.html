@@ -49,50 +49,48 @@
 
     <div class="site-container">
         <main class="site-main">
-            <section id="home">
-                <div class="surface-card profile-card">
-                    <div class="profile-header">
-                        <img src="/media/profile.webp" alt="Portrait of Ashkan Mirzaei" class="profile-image" width="140" height="140" decoding="async" fetchpriority="high" vite-ignore>
-                        <h1 class="profile-name">Ashkan Mirzaei</h1>
-                        <p class="profile-focus">Building World Foundation Models (Cosmos)</p>
-                        <p class="profile-company">NVIDIA</p>
-                    </div>
-                    <div class="social-links">
-                        <a href="mailto:ashkan.m10@gmail.com" class="social-link" title="Email me: ashkan.m10@gmail.com" aria-label="Email Ashkan Mirzaei"><!--@icon:envelope--></a>
-                        <a href="https://www.linkedin.com/in/ashkan-mirzaei-6b9651145/" class="social-link" title="LinkedIn: Ashkan Mirzaei" aria-label="Ashkan Mirzaei on LinkedIn (opens in a new tab)" target="_blank" rel="me noopener noreferrer"><!--@icon:linkedin--></a>
-                        <a href="https://scholar.google.com/citations?user=z8GwuTgAAAAJ&hl=en" class="social-link" title="Google Scholar Profile" aria-label="Ashkan Mirzaei on Google Scholar (opens in a new tab)" target="_blank" rel="me noopener noreferrer"><!--@icon:graduation-cap--></a>
-                        <a href="https://twitter.com/ashmrz10" class="social-link" title="Twitter: @ashmrz10" aria-label="Ashkan Mirzaei on X (opens in a new tab)" target="_blank" rel="me noopener noreferrer"><!--@icon:x-twitter--></a>
-                    </div>
-                    <div class="profile-interests">
-                        <p class="profile-interests-label">When I'm not coding:</p>
-                        <div class="hobby-list" aria-label="Interests outside coding">
-                            <span class="hobby-tag">skateboarding</span>
-                            <span class="hobby-tag">bouldering</span>
-                            <span class="hobby-tag">cooking</span>
-                            <span class="hobby-tag">coffee</span>
-                            <span class="hobby-tag">movies</span>
-                            <span class="hobby-tag">music</span>
+            <section id="home" class="hero-section" data-nav-title="Home">
+                <div class="hero-grid">
+                    <div class="surface-card profile-card">
+                        <div class="profile-header">
+                            <img src="/media/profile.webp" alt="Portrait of Ashkan Mirzaei" class="profile-image" width="128" height="128" decoding="async" fetchpriority="high" vite-ignore>
+                            <h1 class="profile-name">Ashkan Mirzaei</h1>
+                            <p class="profile-focus">Building World Foundation Models (Cosmos)</p>
+                            <p class="profile-company">NVIDIA</p>
+                        </div>
+                        <div class="social-links">
+                            <a href="mailto:ashkan.m10@gmail.com" class="social-link" title="Email me: ashkan.m10@gmail.com" aria-label="Email Ashkan Mirzaei"><!--@icon:envelope--></a>
+                            <a href="https://www.linkedin.com/in/ashkan-mirzaei-6b9651145/" class="social-link" title="LinkedIn: Ashkan Mirzaei" aria-label="Ashkan Mirzaei on LinkedIn (opens in a new tab)" target="_blank" rel="me noopener noreferrer"><!--@icon:linkedin--></a>
+                            <a href="https://scholar.google.com/citations?user=z8GwuTgAAAAJ&hl=en" class="social-link" title="Google Scholar Profile" aria-label="Ashkan Mirzaei on Google Scholar (opens in a new tab)" target="_blank" rel="me noopener noreferrer"><!--@icon:graduation-cap--></a>
+                            <a href="https://twitter.com/ashmrz10" class="social-link" title="Twitter: @ashmrz10" aria-label="Ashkan Mirzaei on X (opens in a new tab)" target="_blank" rel="me noopener noreferrer"><!--@icon:x-twitter--></a>
                         </div>
                     </div>
-                    <!-- Parked internship note. To re-enable, uncomment it and replace [lightbulb icon]
-                         with the icon slot "@icon:lightbulb icon-amber" (slots cannot sit inside a comment).
-                    <div class="text-center mt-3">
-                        <div class="info-box">
-                            <p>
-                                [lightbulb icon]
-                                If you are a PhD student with a strong background in computer vision and generative modeling, and are looking for internship opportunities, feel free to reach out!
-                            </p>
-                        </div>
-                    </div> -->
-                </div>
-            </section>
 
-            <section id="research">
-                <h2 class="section-title">Research</h2>
-                <div class="surface-card section-card">
-                    <p class="research-copy">
-                        I've always been fascinated by creating great visual content. That brought me to neural rendering and Gaussian splatting, and then to mixing them with diffusion and other generative models to create, reconstruct, and edit videos and 3D/4D scenes. Over time, I realized those same ideas are just as useful for another passion of mine, physical AI, since visual simulation helps train and test robots and autonomous systems. Now I'm on the NVIDIA Cosmos team building world foundation models. I did my PhD at the University of Toronto with advisors <a href="https://www.gilitschenski.org/igor/" target="_blank" rel="noopener noreferrer">Igor Gilitschenski</a> and <a href="https://starslab.ca/people/prof-jonathan-kelly/" target="_blank" rel="noopener noreferrer">Jonathan Kelly</a>.
-                    </p>
+                    <article id="research" class="surface-card research-card" aria-label="Research">
+                        <p class="research-copy">
+                            I've always been fascinated by creating great visual content. That brought me to neural rendering and Gaussian splatting, and then to mixing them with diffusion and other generative models to create, reconstruct, and edit videos and 3D/4D scenes. Over time, I realized those same ideas are just as useful for another passion of mine, physical AI, since visual simulation helps train and test robots and autonomous systems. Now I'm on the NVIDIA Cosmos team building world foundation models. I did my PhD at the University of Toronto with advisors <a href="https://www.gilitschenski.org/igor/" target="_blank" rel="noopener noreferrer">Igor Gilitschenski</a> and <a href="https://starslab.ca/people/prof-jonathan-kelly/" target="_blank" rel="noopener noreferrer">Jonathan Kelly</a>.
+                        </p>
+                        <div class="hero-interests">
+                            <span class="profile-interests-label">When I'm not coding:</span>
+                            <div class="hobby-list" aria-label="Interests outside coding">
+                                <span class="hobby-tag">skateboarding</span>
+                                <span class="hobby-tag">bouldering</span>
+                                <span class="hobby-tag">coffee</span>
+                                <span class="hobby-tag">movies</span>
+                                <span class="hobby-tag">music</span>
+                            </div>
+                        </div>
+                        <!-- Parked internship note. To re-enable, uncomment it and replace [lightbulb icon]
+                             with the icon slot "@icon:lightbulb icon-amber" (slots cannot sit inside a comment).
+                        <div class="mt-3">
+                            <div class="info-box">
+                                <p>
+                                    [lightbulb icon]
+                                    If you are a PhD student with a strong background in computer vision and generative modeling, and are looking for internship opportunities, feel free to reach out!
+                                </p>
+                            </div>
+                        </div> -->
+                    </article>
                 </div>
             </section>
 

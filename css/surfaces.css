@@ -54,6 +54,26 @@
         opacity: var(--specular-content-hover-opacity);
     }
 
+    /* Pointer-tracking neutral 1px specular border catch on desktop cards (no tinted fill). */
+    @media (hover: hover) and (pointer: fine) {
+        .surface-card.is-specular-active::after {
+            opacity: 1;
+            background:
+                radial-gradient(
+                    220px circle at var(--specular-x, 50%) var(--specular-y, 50%),
+                    rgba(15, 23, 42, 0.24) 0%,
+                    rgba(15, 23, 42, 0.08) 42%,
+                    transparent 72%
+                ),
+                linear-gradient(
+                    135deg,
+                    rgba(255, 255, 255, 0.3),
+                    rgba(60, 60, 67, 0.05) 55%,
+                    rgba(255, 255, 255, 0.16)
+                );
+        }
+    }
+
     /*
      * Chromium Liquid Glass enhancement (js/liquid-glass.js): hide the CSS specular
      * pseudo-border so the SVG refraction filter draws the crisp edge highlight alone.
@@ -136,6 +156,19 @@
 
         .surface-card {
             background: var(--solid-card-bg);
+        }
+
+        @media (width <= 900px) {
+            .hero-grid {
+                background: var(--solid-card-bg);
+                -webkit-backdrop-filter: none;
+                backdrop-filter: none;
+            }
+
+            .profile-card,
+            .research-card {
+                background: transparent;
+            }
         }
 
         .search-field,
