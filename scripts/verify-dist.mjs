@@ -5,7 +5,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { SOURCE_MEDIA_DIRECTORIES, collectProductionMedia, loadContent, repositoryRoot } from "./site-content.mjs";
+import { SOURCE_MEDIA_DIRECTORIES, collectProductionMedia, getPaperSlug, loadContent, repositoryRoot } from "./site-content.mjs";
 
 const distRoot = path.join(repositoryRoot, "dist");
 const problems = [];
@@ -101,9 +101,19 @@ if (fs.existsSync(builtHtmlPath)) {
                     problems.push(`Structured data @graph is missing required type: ${requiredType}`);
                 }
             }
-            const articleCount = graph.filter((node) => node["@type"] === "ScholarlyArticle").length;
-            if (articleCount !== content.papers.length) {
-                problems.push(`Structured data has ${articleCount} ScholarlyArticle nodes for ${content.papers.length} papers`);
+            const articles = graph.filter((node) => node["@type"] === "ScholarlyArticle");
+            if (articles.length !== content.papers.length) {
+                problems.push(`Structured data has ${articles.length} ScholarlyArticle nodes for ${content.papers.length} papers`);
+            }
+            const articleIds = new Set(articles.map((node) => node["@id"]));
+            for (const paper of content.papers) {
+                const slug = getPaperSlug(paper);
+                if (!builtHtml.includes(`id="${slug}"`)) {
+                    problems.push(`Built HTML is missing stable paper anchor id="${slug}"`);
+                }
+                if (!articleIds.has(`https://ashmrz.github.io/#${slug}`)) {
+                    problems.push(`Structured data is missing stable ScholarlyArticle @id for #${slug}`);
+                }
             }
         } catch (error) {
             problems.push(`Invalid JSON-LD structured data: ${error.message}`);

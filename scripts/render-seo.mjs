@@ -5,6 +5,8 @@
  *   - /robots.txt and /sitemap.xml
  */
 
+import { getPaperSlug } from "./site-content.mjs";
+
 export const SITE_URL = "https://ashmrz.github.io";
 
 const PROFILE = {
@@ -74,10 +76,11 @@ function parseAuthors(authorsText) {
         ));
 }
 
-function buildScholarlyArticle(paper, index) {
+function buildScholarlyArticle(paper) {
+    const slug = getPaperSlug(paper);
     const node = {
         "@type": "ScholarlyArticle",
-        "@id": `${SITE_URL}/#publication-${index}`,
+        "@id": `${SITE_URL}/#${slug}`,
         headline: paper.title,
         name: paper.title,
         author: parseAuthors(paper.authors)

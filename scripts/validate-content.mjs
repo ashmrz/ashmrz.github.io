@@ -5,7 +5,9 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { EDUCATION_ASSETS, PROFILE_ASSETS, SOURCE_MEDIA_DIRECTORIES, collectProductionMedia, getAv1Path, getPosterPath, isVideo, loadContent, repositoryRoot } from "./site-content.mjs";
+import { EDUCATION_ASSETS, PROFILE_ASSETS, RESERVED_PAPER_SLUGS, SOURCE_MEDIA_DIRECTORIES, collectProductionMedia, getAv1Path, getPaperSlug, getPosterPath, isVideo, loadContent, repositoryRoot } from "./site-content.mjs";
+
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const publicRoot = path.join(repositoryRoot, "public");
 const problems = [];
@@ -49,16 +51,28 @@ function validateAsset(value, location) {
 
 function validatePapers(papers) {
     const titles = new Set();
+    const slugs = new Set();
     let previousYear = Number.POSITIVE_INFINITY;
 
     papers.forEach((paper, index) => {
         const location = `content/papers.json paper ${index + 1}`;
         ["title", "authors", "venue"].forEach((field) => requireNonEmptyString(paper, field, location));
-        ["abstract", "authors_note", "media", "poster", "url", "paper"].forEach((field) => validateOptionalString(paper, field, location));
+        ["slug", "abstract", "authors_note", "media", "poster", "url", "paper"].forEach((field) => validateOptionalString(paper, field, location));
 
         if (typeof paper.title === "string") {
             if (titles.has(paper.title)) problems.push(`${location}: duplicate title (${paper.title})`);
             titles.add(paper.title);
+        }
+
+        const slug = getPaperSlug(paper);
+        if (!SLUG_PATTERN.test(slug)) {
+            problems.push(`${location}: resolved slug must be lowercase alphanumeric hyphen-separated (${slug})`);
+        } else if (RESERVED_PAPER_SLUGS.has(slug)) {
+            problems.push(`${location}: slug collides with a reserved page ID (${slug})`);
+        } else if (slugs.has(slug)) {
+            problems.push(`${location}: duplicate slug (${slug})`);
+        } else {
+            slugs.add(slug);
         }
 
         validateAsset(paper.media, `${location} media`);

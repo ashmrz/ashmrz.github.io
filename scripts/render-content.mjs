@@ -2,7 +2,7 @@
  * Build-time HTML rendering for content-driven sections of index.html.
  */
 import { renderIcon } from "./icons.mjs";
-import { getAv1Path, getPosterPath, isVideo } from "./site-content.mjs";
+import { getAv1Path, getPaperSlug, getPosterPath, isVideo } from "./site-content.mjs";
 
 const HIGHLIGHTED_AUTHOR = "Ashkan Mirzaei";
 const PAPER_URL_PATTERNS = [/^https?:\/\/(www\.)?arxiv\.org\//i, /\.pdf(?:[?#].*)?$/i];
@@ -78,7 +78,7 @@ function renderMedia(paper) {
     return `<div class="publication-media publication-media--interactive" data-lightbox-trigger>${mediaMarkup}<button type="button" class="media-expand-trigger" aria-label="Expand preview: ${title}"><span class="media-expand-hint" aria-hidden="true">${renderIcon("expand")}</span></button></div>`;
 }
 
-function renderLinks(paper, index) {
+function renderLinks(paper, slug) {
     const items = [];
 
     if (paper.url) {
@@ -94,10 +94,11 @@ function renderLinks(paper, index) {
     }
 
     if (paper.abstract) {
-        items.push(`<button type="button" class="abstract-toggle" aria-expanded="false" aria-controls="abstract-${index}" aria-label="Abstract: ${escapeHtml(paper.title)}">Abstract${renderIcon("chevron-down", "abstract-chevron")}</button>`);
+        items.push(`<button type="button" class="abstract-toggle" aria-expanded="false" aria-controls="abstract-${escapeHtml(slug)}" aria-label="Abstract: ${escapeHtml(paper.title)}">Abstract${renderIcon("chevron-down", "abstract-chevron")}</button>`);
     }
 
-    if (items.length === 0) return "";
+    items.push(`<a href="#${escapeHtml(slug)}" class="paper-permalink" aria-label="Copy link to ${escapeHtml(paper.title)}" title="Copy link"><span class="paper-permalink-icon paper-permalink-icon--link">${renderIcon("link")}</span><span class="paper-permalink-icon paper-permalink-icon--check">${renderIcon("check")}</span></a>`);
+
     return `<div class="publication-links">${items.join("")}</div>`;
 }
 
@@ -176,17 +177,18 @@ function renderAbstractText(text) {
     return html;
 }
 
-function renderAbstract(paper, index) {
+function renderAbstract(paper, slug) {
     if (!paper.abstract) return "";
-    return `<div class="abstract-content" id="abstract-${index}"><div class="abstract-inner"><p>${renderAbstractText(paper.abstract)}</p></div></div>`;
+    return `<div class="abstract-content" id="abstract-${escapeHtml(slug)}"><div class="abstract-inner"><p>${renderAbstractText(paper.abstract)}</p></div></div>`;
 }
 
 function renderPublication(paper, index) {
+    const slug = getPaperSlug(paper);
     const classes = ["surface-card", "publication-card", paper.abstract ? "is-expandable" : ""]
         .filter(Boolean)
         .join(" ");
 
-    return `<article class="${classes}" id="publication-${index}" data-pub-index="${index}">
+    return `<article class="${classes}" id="${escapeHtml(slug)}" data-pub-index="${index}">
         <div class="publication-layout">
             <div class="publication-media-column">
                 ${renderMedia(paper)}
@@ -197,11 +199,11 @@ function renderPublication(paper, index) {
                     <h3 class="publication-title">${escapeHtml(paper.title)}</h3>
                     <p class="publication-authors">${renderAuthors(paper.authors)}</p>
                     ${renderAuthorsNote(paper)}
-                    ${renderLinks(paper, index)}
+                    ${renderLinks(paper, slug)}
                 </div>
             </div>
         </div>
-        ${renderAbstract(paper, index)}
+        ${renderAbstract(paper, slug)}
     </article>`;
 }
 

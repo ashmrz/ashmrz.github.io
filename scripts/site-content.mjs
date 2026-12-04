@@ -35,6 +35,67 @@ export const SOURCE_MEDIA_DIRECTORIES = [
 
 const VIDEO_EXTENSION = /\.(mp4|webm|mov)$/i;
 
+/** Static DOM IDs that generated paper slugs must never collide with. */
+export const RESERVED_PAPER_SLUGS = new Set([
+    "bg-mesh",
+    "section-nav",
+    "nav-current",
+    "current-section-name",
+    "nav-list",
+    "home",
+    "research",
+    "experience",
+    "timeline-controls",
+    "timeline-shell",
+    "timeline-container",
+    "timeline",
+    "education",
+    "publications",
+    "search-dock",
+    "search-field",
+    "search-ghost",
+    "publicationSearch",
+    "publication-search-clear-inline",
+    "search-suggestions",
+    "publication-search-status",
+    "publications-container",
+    "publication-empty",
+    "publication-empty-term",
+    "publication-empty-suggestions",
+    "publication-search-clear",
+    "current-year",
+    "media-lightbox",
+    "lightbox-close",
+    "lightbox-stage",
+    "lightbox-prev",
+    "lightbox-next",
+    "lightbox-venue",
+    "lightbox-counter",
+    "lightbox-title",
+    "lightbox-links"
+]);
+
+/**
+ * Returns a stable, URL-safe anchor slug for a publication: the explicit `slug` field
+ * when provided, or a slug derived from the title's short prefix before `:` (or full title).
+ */
+export function getPaperSlug(paper) {
+    if (typeof paper?.slug === "string" && paper.slug.trim() !== "") {
+        return paper.slug.trim();
+    }
+
+    const title = typeof paper?.title === "string" ? paper.title.trim() : "";
+    const colonIndex = title.indexOf(":");
+    const base = colonIndex >= 2 ? title.slice(0, colonIndex) : title;
+
+    return base
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+}
+
 async function readContentFile(filename) {
     return JSON.parse(await readFile(path.join(contentDirectory, filename), "utf8"));
 }

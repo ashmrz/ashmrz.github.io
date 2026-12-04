@@ -88,7 +88,7 @@
         font-family: inherit;
     }
 
-    a:not(.social-link):not(.project-link) {
+    a:not(.social-link):not(.project-link):not(.paper-permalink) {
         color: var(--accent);
         text-decoration-line: underline;
         text-decoration-color: color-mix(in srgb, var(--accent) 28%, transparent);
@@ -103,7 +103,7 @@
     }
 
     @media (hover: hover) {
-        a:not(.social-link):not(.project-link):hover {
+        a:not(.social-link):not(.project-link):not(.paper-permalink):hover {
             color: var(--accent-hover);
             text-decoration-color: currentColor;
         }

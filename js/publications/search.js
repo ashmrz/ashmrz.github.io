@@ -336,12 +336,15 @@ function buildPublicationIndex(container) {
     return { entries, entryById, searchIndex };
 }
 
-function syncQueryParam(query) {
+function syncQueryParam(query, { dropPaperHash = false } = {}) {
     const url = new URL(window.location.href);
     if (query) {
         url.searchParams.set("q", query);
     } else {
         url.searchParams.delete("q");
+    }
+    if (dropPaperHash) {
+        url.hash = "";
     }
 
     const nextUrl = `${url.pathname}${url.search}${url.hash}`;
@@ -356,7 +359,7 @@ function syncQueryParam(query) {
  * inline type-ahead completion, `?q=` URL synchronization, CSS Custom Highlight matches,
  * abstract-only match context snippets, pre-paint scroll anchoring, and FLIP animations.
  */
-export function initPublicationSearch(container, { closeNavMenu, expandAbstract }) {
+export function initPublicationSearch(container, { closeNavMenu, expandAbstract, hasInitialPaperHash = false }) {
     const input = document.getElementById("publicationSearch");
     const dock = document.getElementById("search-dock");
     const field = document.getElementById("search-field");
@@ -372,7 +375,16 @@ export function initPublicationSearch(container, { closeNavMenu, expandAbstract 
     const inlineClearButton = document.getElementById("publication-search-clear-inline");
     const publicationsSection = document.getElementById("publications");
 
-    if (!input) return;
+    if (!input) {
+        return {
+            ensureCardVisible() {},
+            focusPaperCard(card, { instant = false } = {}) {
+                if (!card) return;
+                expandAbstract?.(card, { instantCloseOthers: true, instantExpand: instant });
+                card.scrollIntoView({ behavior: instant || mediaQueries.reducedMotion.matches ? "instant" : "smooth" });
+            }
+        };
+    }
 
     const stickyElement = dock || field;
     const stickyBar = field
@@ -636,10 +648,6 @@ export function initPublicationSearch(container, { closeNavMenu, expandAbstract 
         const resultsChanged = signature !== previousSignature;
         previousSignature = signature;
 
-        if (updateUrl) {
-            syncQueryParam(trimmedQuery);
-        }
-
         // Preserve at least one viewport below the Publications header while filtering so sparse
         // or empty results never collapse document height and pull earlier sections into view.
         publicationsSection?.classList.toggle("is-searching", trimmedQuery !== "");
@@ -664,23 +672,36 @@ export function initPublicationSearch(container, { closeNavMenu, expandAbstract 
                 jumpToScrollY(anchorScrollY);
             }
         }
+
+        if (updateUrl) {
+            let dropPaperHash = false;
+            if (fromUserInput && window.location.hash.length > 1) {
+                const hashedCard = document.getElementById(window.location.hash.slice(1));
+                if (hashedCard?.parentElement === container && hashedCard.hidden) {
+                    dropPaperHash = true;
+                }
+            }
+            syncQueryParam(trimmedQuery, { dropPaperHash });
+        }
     }
 
-    function highlightSpotlightCard(card) {
+    function focusPaperCard(card, { instant = false, pulse = true } = {}) {
         if (!card) return;
         // Collapse any previously open abstract first so targetY reflects the final post-collapse position.
-        expandAbstract?.(card, { instantCloseOthers: true });
+        expandAbstract?.(card, { instantCloseOthers: true, instantExpand: instant });
 
         const stickyTop = stickyElement ? getStickyTopPx(stickyElement) : 24;
-        const clearance = stickyTop + (dock?.offsetHeight ?? 46) + 20;
+        const resultGap = mediaQueries.tablet.matches ? 16 : 20;
+        const clearance = stickyTop + (dock?.offsetHeight ?? 46) + resultGap;
         const targetY = Math.max(0, Math.round(window.scrollY + card.getBoundingClientRect().top - clearance));
 
         window.scrollTo({
             top: targetY,
-            behavior: mediaQueries.reducedMotion.matches ? "instant" : "smooth"
+            behavior: instant || mediaQueries.reducedMotion.matches ? "instant" : "smooth"
         });
+        stickyBar.syncStickyElevation();
 
-        if (!mediaQueries.reducedMotion.matches) {
+        if (pulse && !mediaQueries.reducedMotion.matches) {
             card.classList.remove("is-spotlight-target");
             void card.offsetWidth;
             card.classList.add("is-spotlight-target");
@@ -688,6 +709,14 @@ export function initPublicationSearch(container, { closeNavMenu, expandAbstract 
                 card.classList.remove("is-spotlight-target");
             }, { once: true });
         }
+    }
+
+    function ensureCardVisible(card) {
+        if (!card || !card.hidden) return;
+        clearTimeout(debounceTimerId);
+        input.value = "";
+        suggestions.close();
+        applyFilter({ fromUserInput: false, updateUrl: true });
     }
 
     const suggestions = createSpotlightSuggestions({
@@ -718,7 +747,7 @@ export function initPublicationSearch(container, { closeNavMenu, expandAbstract 
             if (mediaQueries.touchDevice.matches) {
                 input.blur();
             }
-            requestAnimationFrame(() => highlightSpotlightCard(entry.card));
+            requestAnimationFrame(() => focusPaperCard(entry.card));
         }
     });
 
@@ -813,15 +842,19 @@ export function initPublicationSearch(container, { closeNavMenu, expandAbstract 
     if (initialQuery) {
         input.value = initialQuery;
         applyFilter({ fromUserInput: false, updateUrl: false });
-        requestAnimationFrame(() => {
-            const anchorY = getSearchAnchorY();
-            if (anchorY !== null) {
-                jumpToScrollY(anchorY);
-            } else {
-                publicationsSection?.scrollIntoView({ behavior: "auto" });
-            }
-        });
+        if (!hasInitialPaperHash) {
+            requestAnimationFrame(() => {
+                const anchorY = getSearchAnchorY();
+                if (anchorY !== null) {
+                    jumpToScrollY(anchorY);
+                } else {
+                    publicationsSection?.scrollIntoView({ behavior: "auto" });
+                }
+            });
+        }
     } else if (input.value) {
         applyFilter({ fromUserInput: false, updateUrl: false });
     }
+
+    return { ensureCardVisible, focusPaperCard };
 }

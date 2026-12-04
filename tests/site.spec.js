@@ -370,14 +370,18 @@ test.describe("Website smoke, layout, and interaction checks", () => {
                     const translateY = transform && transform !== "none" ? new DOMMatrix(transform).m42 : 0;
                     return node.getBoundingClientRect().top - translateY;
                 }
+                const token = (window.__abstractSampleToken = (window.__abstractSampleToken || 0) + 1);
                 window.__abstractClickTop = null;
                 window.__abstractMaxDrift = 0;
                 window.__getAbstractLayoutTop = getLayoutViewportTop;
                 el.addEventListener("click", () => {
-                    window.__abstractClickTop = getLayoutViewportTop(el);
+                    if (window.__abstractSampleToken !== token) return;
+                    const clickTop = getLayoutViewportTop(el);
+                    window.__abstractClickTop = clickTop;
                     const start = performance.now();
                     function sample() {
-                        const drift = Math.abs(getLayoutViewportTop(el) - window.__abstractClickTop);
+                        if (window.__abstractSampleToken !== token) return;
+                        const drift = Math.abs(getLayoutViewportTop(el) - clickTop);
                         if (drift > window.__abstractMaxDrift) window.__abstractMaxDrift = drift;
                         if (performance.now() - start < 380) requestAnimationFrame(sample);
                     }
@@ -949,6 +953,79 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await recoveryChip.click();
         await expect(page.locator("#publication-empty")).toBeHidden();
         await expect.poll(() => page.locator("#publications-container > article:not([hidden])").count()).toBeGreaterThan(0);
+    });
+
+    test("stable paper deep-links scroll cleanly below search, expand the abstract, and copy canonical URLs", async ({ page }) => {
+        await page.addInitScript(() => {
+            window.__copiedText = null;
+            Object.defineProperty(navigator, "clipboard", {
+                configurable: true,
+                value: {
+                    writeText(text) {
+                        window.__copiedText = text;
+                        return Promise.resolve();
+                    }
+                }
+            });
+        });
+
+        // 1. Direct deep-link arrival at /#3dgut
+        await page.goto("/#3dgut");
+
+        const targetCard = page.locator('[id="3dgut"]');
+        await expect(targetCard).toBeVisible();
+        await expect(targetCard).toHaveClass(/is-expanded/);
+        await expect(page.locator(".publication-card.is-expanded")).toHaveCount(1);
+
+        // Card lands cleanly below the docked search pill without clipping under it.
+        await expect.poll(async () => {
+            const [cardBox, dockBox] = await Promise.all([
+                targetCard.boundingBox(),
+                page.locator("#search-dock").boundingBox()
+            ]);
+            return cardBox && dockBox ? cardBox.y - (dockBox.y + dockBox.height) : -1;
+        }).toBeGreaterThanOrEqual(8);
+
+        // Key stable slugs exist both in DOM and JSON-LD ScholarlyArticle @ids.
+        for (const slug of ["cosmos-3", "3dgut", "spin-nerf", "phd-thesis"]) {
+            await expect(page.locator(`article.publication-card[id="${slug}"]`)).toHaveCount(1);
+        }
+        const jsonLdArticleIds = await page.locator('script[type="application/ld+json"]').evaluate((el) => {
+            const graph = JSON.parse(el.textContent || "{}")["@graph"] || [];
+            return graph.filter((node) => node["@type"] === "ScholarlyArticle").map((node) => node["@id"]);
+        });
+        expect(jsonLdArticleIds).toContain("https://ashmrz.github.io/#cosmos-3");
+        expect(jsonLdArticleIds).toContain("https://ashmrz.github.io/#3dgut");
+        expect(jsonLdArticleIds).toContain("https://ashmrz.github.io/#spin-nerf");
+        expect(jsonLdArticleIds).toContain("https://ashmrz.github.io/#phd-thesis");
+
+        // 2. Clicking the copy-link icon updates URL hash and copies clean canonical link without toggling the abstract.
+        const spinNerfCard = page.locator("#spin-nerf");
+        await spinNerfCard.scrollIntoViewIfNeeded();
+        const permalink = spinNerfCard.locator("a.paper-permalink");
+        await permalink.click();
+
+        await expect(page).toHaveURL(/#spin-nerf$/);
+        await expect(permalink).toHaveClass(/is-copied/);
+        await expect(spinNerfCard).not.toHaveClass(/is-expanded/);
+        const copied = await page.evaluate(() => window.__copiedText);
+        expect(copied).toMatch(/\/#spin-nerf$/);
+        expect(copied).not.toContain("?q=");
+
+        // 3. Hash navigation clears an active search filter if needed and expands only the target paper.
+        const searchInput = page.locator("#publicationSearch");
+        await searchInput.fill("cosmos");
+        await expect(page.locator("#phd-thesis")).toBeHidden();
+
+        await page.evaluate(() => {
+            window.location.hash = "#phd-thesis";
+        });
+
+        const thesisCard = page.locator("#phd-thesis");
+        await expect(thesisCard).toBeVisible();
+        await expect(thesisCard).toHaveClass(/is-expanded/);
+        await expect(page.locator(".publication-card.is-expanded")).toHaveCount(1);
+        await expect(searchInput).toHaveValue("");
     });
 
     test("passes automated WCAG 2.1/2.2 AA accessibility checks across page, nav popover, search suggestions, and lightbox", async ({ page }) => {

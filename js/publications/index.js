@@ -260,20 +260,128 @@ function initAbstractToggles(container) {
     });
 
     return {
-        expandAbstract(card, { instantCloseOthers = false } = {}) {
+        expandAbstract(card, { instantCloseOthers = false, instantExpand = false } = {}) {
             if (!card?.classList.contains("is-expandable")) return;
             collapseOtherCards(card, {
                 instant: instantCloseOthers,
                 preserveAnchor: !instantCloseOthers
             });
             if (!card.classList.contains("is-expanded")) {
-                setCardExpanded(card, true);
+                setCardExpanded(card, true, { instant: instantExpand });
             }
         }
     };
 }
 
-/** Wires abstract toggles, lazy video playback, the media lightbox, and publication search. */
+function resolvePaperCardFromHash(container) {
+    const rawHash = window.location.hash.replace(/^#/, "");
+    if (!rawHash) return null;
+
+    let slug = rawHash;
+    try {
+        slug = decodeURIComponent(rawHash);
+    } catch {
+        // Ignore malformed percent-encoding and try matching the raw hash.
+    }
+
+    const target = document.getElementById(slug);
+    if (!target || target.parentElement !== container || !target.classList.contains("publication-card")) {
+        return null;
+    }
+    return target;
+}
+
+async function copyTextToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch {
+            // Fall through to execCommand fallback when clipboard API is blocked.
+        }
+    }
+
+    try {
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        textarea.style.pointerEvents = "none";
+        document.body.append(textarea);
+        textarea.select();
+        const copied = document.execCommand("copy");
+        textarea.remove();
+        return copied;
+    } catch {
+        return false;
+    }
+}
+
+function initPaperDeepLinks(container, { ensureCardVisible, focusPaperCard }) {
+    const copyResetTimers = new WeakMap();
+    const copyStatusRegion = document.createElement("p");
+    copyStatusRegion.className = "sr-only";
+    copyStatusRegion.setAttribute("role", "status");
+    copyStatusRegion.setAttribute("aria-live", "polite");
+    container.after(copyStatusRegion);
+
+    container.addEventListener("click", (event) => {
+        const permalink = event.target.closest("a.paper-permalink");
+        if (!permalink) return;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+
+        event.preventDefault();
+
+        const card = permalink.closest(".publication-card");
+        const slug = card?.id;
+        if (!slug) return;
+
+        const nextUrl = `${window.location.pathname}${window.location.search}#${slug}`;
+        const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        if (nextUrl !== currentUrl) {
+            window.history.replaceState(null, "", nextUrl);
+        }
+
+        const canonicalUrl = `${window.location.origin}${window.location.pathname}#${slug}`;
+        const title = card.querySelector(".publication-title")?.textContent.trim() || slug;
+
+        copyTextToClipboard(canonicalUrl).then((copied) => {
+            if (!copied) return;
+            const previousTimer = copyResetTimers.get(permalink);
+            if (previousTimer) clearTimeout(previousTimer);
+
+            permalink.classList.add("is-copied");
+            permalink.title = "Link copied";
+            copyStatusRegion.textContent = `Copied link to ${title}`;
+
+            copyResetTimers.set(permalink, setTimeout(() => {
+                permalink.classList.remove("is-copied");
+                permalink.title = "Copy link";
+                copyResetTimers.delete(permalink);
+            }, 1800));
+        });
+    });
+
+    function navigateToHashPaper({ instant = false } = {}) {
+        const card = resolvePaperCardFromHash(container);
+        if (!card) return false;
+
+        ensureCardVisible(card);
+        requestAnimationFrame(() => {
+            focusPaperCard(card, { instant });
+        });
+        return true;
+    }
+
+    window.addEventListener("hashchange", () => {
+        navigateToHashPaper({ instant: false });
+    });
+
+    navigateToHashPaper({ instant: true });
+}
+
+/** Wires abstract toggles, paper deep-links, lazy video playback, the media lightbox, and publication search. */
 export function initPublications({ closeNavMenu }) {
     const container = document.getElementById("publications-container");
     if (!container) return;
@@ -281,5 +389,11 @@ export function initPublications({ closeNavMenu }) {
     const { expandAbstract } = initAbstractToggles(container);
     initLazyVideos(container);
     initMediaLightbox(container);
-    initPublicationSearch(container, { closeNavMenu, expandAbstract });
+    const hasInitialPaperHash = Boolean(resolvePaperCardFromHash(container));
+    const searchApi = initPublicationSearch(container, {
+        closeNavMenu,
+        expandAbstract,
+        hasInitialPaperHash
+    });
+    initPaperDeepLinks(container, searchApi);
 }
