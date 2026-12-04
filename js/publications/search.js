@@ -19,7 +19,26 @@ function getViewportSize() {
 }
 
 function getStickyTopPx(stickyElement) {
-    return parseFloat(getComputedStyle(stickyElement).top) || (mediaQueries.tablet.matches ? 16 : 24);
+    const computedTop = parseFloat(getComputedStyle(stickyElement).top);
+    if (!Number.isFinite(computedTop)) {
+        return mediaQueries.tablet.matches ? 16 : 24;
+    }
+    if (stickyElement.classList.contains("is-fixed")) {
+        const vvOffset = parseFloat(stickyElement.style.getPropertyValue("--vv-offset-top")) || 0;
+        return Math.max(0, computedTop - vvOffset);
+    }
+    return computedTop;
+}
+
+function getVisualViewportOffsetTop() {
+    const viewport = window.visualViewport;
+    if (!viewport || viewport.scale > 1.01) return 0;
+    const rawOffsetTop = Number.isFinite(viewport.offsetTop) ? viewport.offsetTop : 0;
+    // Also check pageTop - scrollY for iOS 26 WKWebView (Chrome on iOS) where offsetTop can under-report keyboard pan.
+    const pageDelta = Number.isFinite(viewport.pageTop) && window.scrollY >= 0
+        ? viewport.pageTop - window.scrollY
+        : 0;
+    return Math.max(0, Math.round(Math.max(rawOffsetTop, pageDelta)));
 }
 
 function escapeRegExp(text) {
@@ -77,6 +96,7 @@ function buildAbstractSnippetNode(abstract, terms) {
 function initStickySearchBar(dock, field, input, { closeNavMenu }) {
     const stickyElement = dock || field;
     let scrollFrameId = 0;
+    const focusSyncTimers = [];
 
     const initialSize = getViewportSize();
     let idleWidth = initialSize.width;
@@ -86,6 +106,12 @@ function initStickySearchBar(dock, field, input, { closeNavMenu }) {
     let minFocusedHeight = initialSize.height;
     let keyboardOpen = false;
     let touchOriginY = null;
+
+    function clearFocusSyncTimers() {
+        while (focusSyncTimers.length > 0) {
+            clearTimeout(focusSyncTimers.pop());
+        }
+    }
 
     function syncPlaceholder() {
         const isCompactPhone = mediaQueries.phone.matches && !document.body.classList.contains("search-mobile-expanded");
@@ -100,11 +126,24 @@ function initStickySearchBar(dock, field, input, { closeNavMenu }) {
     function updateStickyElevation() {
         scrollFrameId = 0;
         const stickyTop = getStickyTopPx(stickyElement);
+        const isTouchFocused = mediaQueries.touchDevice.matches && document.activeElement === input;
+        const isPhoneFocused = mediaQueries.phone.matches && document.activeElement === input;
+        const vvOffsetTop = isTouchFocused ? getVisualViewportOffsetTop() : 0;
         const rail = stickyElement.parentElement;
         const railRect = rail ? rail.getBoundingClientRect() : stickyElement.getBoundingClientRect();
         const dockHeight = stickyElement.offsetHeight || field.offsetHeight || 46;
-        const isStuck = railRect.top <= stickyTop + 4 && window.scrollY > 0;
-        const isFixed = Boolean(dock) && railRect.top <= stickyTop + 1 && railRect.bottom > stickyTop + dockHeight && window.scrollY > 0;
+        const isStuck = isPhoneFocused || (railRect.top <= stickyTop + vvOffsetTop + 4 && window.scrollY > 0);
+        const isFixed = Boolean(dock) && (
+            isPhoneFocused ||
+            (railRect.top <= stickyTop + vvOffsetTop + 1 && railRect.bottom > stickyTop + vvOffsetTop + dockHeight && window.scrollY > 0)
+        );
+
+        dock?.style.setProperty("--vv-offset-top", isFixed && vvOffsetTop > 0 ? `${vvOffsetTop}px` : "0px");
+        if (isTouchFocused && window.visualViewport) {
+            dock?.style.setProperty("--vv-height", `${Math.round(window.visualViewport.height)}px`);
+        } else {
+            dock?.style.removeProperty("--vv-height");
+        }
 
         dock?.classList.toggle("is-fixed", isFixed);
         field.classList.toggle("is-stuck", isStuck);
@@ -113,6 +152,19 @@ function initStickySearchBar(dock, field, input, { closeNavMenu }) {
     function scheduleStickyUpdate() {
         if (scrollFrameId) return;
         scrollFrameId = requestAnimationFrame(updateStickyElevation);
+    }
+
+    function scheduleFocusViewportSync() {
+        clearFocusSyncTimers();
+        scheduleStickyUpdate();
+        // iOS Safari / Chrome on iOS animate keyboard + URL bar pan over ~300ms and can omit the final visualViewport event.
+        for (const delay of [80, 200, 380]) {
+            focusSyncTimers.push(setTimeout(() => {
+                if (document.activeElement === input) {
+                    updateStickyElevation();
+                }
+            }, delay));
+        }
     }
 
     function handleViewportResize() {
@@ -174,12 +226,19 @@ function initStickySearchBar(dock, field, input, { closeNavMenu }) {
             closeNavMenu();
             setMobileExpanded(true);
         }
+
+        if (mediaQueries.touchDevice.matches) {
+            updateStickyElevation();
+            scheduleFocusViewportSync();
+        }
     });
 
     input.addEventListener("blur", () => {
         keyboardOpen = false;
         touchOriginY = null;
+        clearFocusSyncTimers();
         setMobileExpanded(false);
+        updateStickyElevation();
     });
 
     // Dismiss the mobile keyboard and collapse the search pill when the visitor scrolls the list.
@@ -205,7 +264,10 @@ function initStickySearchBar(dock, field, input, { closeNavMenu }) {
         touchOriginY = null;
     }, { passive: true });
 
-    window.visualViewport?.addEventListener("resize", handleViewportResize);
+    window.visualViewport?.addEventListener("resize", () => {
+        handleViewportResize();
+        scheduleStickyUpdate();
+    });
     window.visualViewport?.addEventListener("scroll", scheduleStickyUpdate, { passive: true });
 
     onMediaChange(mediaQueries.phone, () => {
@@ -606,6 +668,9 @@ export function initPublicationSearch(container, { closeNavMenu, expandAbstract 
 
     function highlightSpotlightCard(card) {
         if (!card) return;
+        // Collapse any previously open abstract first so targetY reflects the final post-collapse position.
+        expandAbstract?.(card, { instantCloseOthers: true });
+
         const stickyTop = stickyElement ? getStickyTopPx(stickyElement) : 24;
         const clearance = stickyTop + (dock?.offsetHeight ?? 46) + 20;
         const targetY = Math.max(0, Math.round(window.scrollY + card.getBoundingClientRect().top - clearance));
@@ -614,8 +679,6 @@ export function initPublicationSearch(container, { closeNavMenu, expandAbstract 
             top: targetY,
             behavior: mediaQueries.reducedMotion.matches ? "instant" : "smooth"
         });
-
-        expandAbstract?.(card);
 
         if (!mediaQueries.reducedMotion.matches) {
             card.classList.remove("is-spotlight-target");
@@ -679,16 +742,15 @@ export function initPublicationSearch(container, { closeNavMenu, expandAbstract 
     inlineClearButton?.addEventListener("click", () => clearSearch());
     emptyClearButton?.addEventListener("click", () => clearSearch());
 
-    // On phones, dock the expanding search pill into the top header slot when tapped above it.
+    // On phones, dock the expanding search pill immediately so a smooth scroll never races the keyboard or URL bar.
     input.addEventListener("focus", () => {
         suggestions.update({ open: true });
         if (!mediaQueries.phone.matches) return;
         const searchAnchor = getSearchAnchorY();
         if (searchAnchor !== null && window.scrollY < searchAnchor - 4) {
-            window.scrollTo({
-                top: searchAnchor,
-                behavior: mediaQueries.reducedMotion.matches ? "instant" : "smooth"
-            });
+            jumpToScrollY(searchAnchor);
+        } else {
+            stickyBar.syncStickyElevation();
         }
     });
 

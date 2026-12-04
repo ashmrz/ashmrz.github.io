@@ -355,6 +355,94 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         });
     });
 
+    test("only one publication abstract stays expanded at a time without scroll jumps", async ({ page }) => {
+        await page.goto("/");
+
+        const cards = page.locator(".publication-card.is-expandable");
+        const firstCard = cards.nth(0);
+        const secondCard = cards.nth(1);
+        const thesisCard = cards.filter({ hasText: "Leveraging Image Generative Priors for 3D Editing" }).first();
+
+        async function clickToggleAndMeasureDrift(card) {
+            await card.evaluate((el) => {
+                function getLayoutViewportTop(node) {
+                    const transform = getComputedStyle(node).transform;
+                    const translateY = transform && transform !== "none" ? new DOMMatrix(transform).m42 : 0;
+                    return node.getBoundingClientRect().top - translateY;
+                }
+                window.__abstractClickTop = null;
+                window.__abstractMaxDrift = 0;
+                window.__getAbstractLayoutTop = getLayoutViewportTop;
+                el.addEventListener("click", () => {
+                    window.__abstractClickTop = getLayoutViewportTop(el);
+                    const start = performance.now();
+                    function sample() {
+                        const drift = Math.abs(getLayoutViewportTop(el) - window.__abstractClickTop);
+                        if (drift > window.__abstractMaxDrift) window.__abstractMaxDrift = drift;
+                        if (performance.now() - start < 380) requestAnimationFrame(sample);
+                    }
+                    requestAnimationFrame(sample);
+                }, { capture: true, once: true });
+            });
+            await card.locator(".abstract-toggle").click();
+        }
+
+        // 1. Open first card, then open second card right below it: first collapses smoothly while second stays visually pinned.
+        await firstCard.scrollIntoViewIfNeeded();
+        await firstCard.locator(".abstract-toggle").click();
+        await expect(firstCard).toHaveClass(/is-expanded/);
+        await expect.poll(() => firstCard.locator(".abstract-content").evaluate((el) => el.getAnimations().length)).toBe(0);
+
+        await secondCard.locator(".abstract-toggle").scrollIntoViewIfNeeded();
+        await clickToggleAndMeasureDrift(secondCard);
+        await expect(secondCard).toHaveClass(/is-expanded/);
+        await expect(firstCard).not.toHaveClass(/is-expanded/);
+        await expect(page.locator(".publication-card.is-expanded")).toHaveCount(1);
+
+        // Wait for both collapse and expand animations to settle and verify zero jump across every frame.
+        await expect.poll(() => firstCard.locator(".abstract-content").evaluate((el) => Math.round(el.getBoundingClientRect().height))).toBe(0);
+        await expect.poll(() => secondCard.locator(".abstract-content").evaluate((el) => el.getAnimations().length)).toBe(0);
+        const secondMetrics = await secondCard.evaluate((el) => ({
+            finalDrift: Math.abs(window.__getAbstractLayoutTop(el) - window.__abstractClickTop),
+            maxDrift: window.__abstractMaxDrift
+        }));
+        expect(secondMetrics.finalDrift).toBeLessThanOrEqual(1.5);
+        expect(secondMetrics.maxDrift).toBeLessThanOrEqual(1.5);
+
+        // 2. Scroll far down so the open second card is off-screen above, then open the PhD thesis abstract: zero jump.
+        await thesisCard.locator(".abstract-toggle").scrollIntoViewIfNeeded();
+        const secondBottom = await secondCard.evaluate((el) => el.getBoundingClientRect().bottom);
+        expect(secondBottom).toBeLessThanOrEqual(0);
+
+        await clickToggleAndMeasureDrift(thesisCard);
+        await expect(thesisCard).toHaveClass(/is-expanded/);
+        await expect(secondCard).not.toHaveClass(/is-expanded/);
+        await expect(page.locator(".publication-card.is-expanded")).toHaveCount(1);
+        await expect(thesisCard.locator(".abstract-content")).toContainText("Novel-view synthesis and 3D scene reconstruction");
+
+        await expect.poll(() => thesisCard.locator(".abstract-content").evaluate((el) => el.getAnimations().length)).toBe(0);
+        const thesisMetrics = await thesisCard.evaluate((el) => ({
+            finalDrift: Math.abs(window.__getAbstractLayoutTop(el) - window.__abstractClickTop),
+            maxDrift: window.__abstractMaxDrift
+        }));
+        expect(thesisMetrics.finalDrift).toBeLessThanOrEqual(1.5);
+        expect(thesisMetrics.maxDrift).toBeLessThanOrEqual(1.5);
+
+        // 3. Opening a card above an open card collapses the lower card without moving the upper card.
+        await firstCard.locator(".abstract-toggle").scrollIntoViewIfNeeded();
+        await clickToggleAndMeasureDrift(firstCard);
+        await expect(firstCard).toHaveClass(/is-expanded/);
+        await expect(thesisCard).not.toHaveClass(/is-expanded/);
+        await expect(page.locator(".publication-card.is-expanded")).toHaveCount(1);
+        await expect.poll(() => firstCard.locator(".abstract-content").evaluate((el) => el.getAnimations().length)).toBe(0);
+        const firstMetrics = await firstCard.evaluate((el) => ({
+            finalDrift: Math.abs(window.__getAbstractLayoutTop(el) - window.__abstractClickTop),
+            maxDrift: window.__abstractMaxDrift
+        }));
+        expect(firstMetrics.finalDrift).toBeLessThanOrEqual(1.5);
+        expect(firstMetrics.maxDrift).toBeLessThanOrEqual(1.5);
+    });
+
     test("lazy-loaded preview videos attach AV1 first with H.264 fallback", async ({ page }) => {
         await page.goto("/");
 
@@ -505,6 +593,35 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await searchInput.click();
         await expect(searchInput).toBeFocused();
         await expect(page.locator("body")).toHaveClass(/search-mobile-expanded/);
+        await expect(page.locator("#search-dock")).toHaveClass(/is-fixed/);
+
+        // Simulate iOS Safari / Chrome on iOS panning the visual viewport when the keyboard & URL bar appear.
+        const panResult = await page.evaluate(() => {
+            const dock = document.getElementById("search-dock");
+            const baseTop = parseFloat(getComputedStyle(dock).top);
+            const vv = window.visualViewport;
+            const origOffsetTop = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(vv), "offsetTop");
+            const origPageTop = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(vv), "pageTop");
+            Object.defineProperty(vv, "offsetTop", { configurable: true, get: () => 56 });
+            Object.defineProperty(vv, "pageTop", { configurable: true, get: () => window.scrollY + 84 });
+            vv.dispatchEvent(new Event("scroll"));
+            return new Promise((resolve) => {
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                        const pannedTop = parseFloat(getComputedStyle(dock).top);
+                        const vvVar = dock.style.getPropertyValue("--vv-offset-top");
+                        if (origOffsetTop) Object.defineProperty(vv, "offsetTop", origOffsetTop);
+                        else delete vv.offsetTop;
+                        if (origPageTop) Object.defineProperty(vv, "pageTop", origPageTop);
+                        else delete vv.pageTop;
+                        vv.dispatchEvent(new Event("scroll"));
+                        resolve({ baseTop, pannedTop, vvVar });
+                    });
+                });
+            });
+        });
+        expect(panResult.vvVar).toBe("84px");
+        expect(Math.round(panResult.pannedTop - panResult.baseTop)).toBe(84);
 
         await page.setViewportSize({ width: viewport.width, height: viewport.height - 300 });
         await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -513,6 +630,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await expect(searchInput).not.toBeFocused();
         await expect(page.locator("body")).not.toHaveClass(/search-mobile-expanded/);
+        await expect.poll(async () => page.locator("#search-dock").evaluate((el) => el.style.getPropertyValue("--vv-offset-top"))).toBe("0px");
     });
 
     test("prefers-reduced-motion shows video controls and filters without animations", async ({ page }) => {
@@ -694,9 +812,17 @@ test.describe("Website smoke, layout, and interaction checks", () => {
 
         // Non-expandable publication card (no abstract) does not lift as a clickable card on body hover.
         const staticPublication = page.locator(".publication-card:not(.is-expandable)").first();
-        await staticPublication.scrollIntoViewIfNeeded();
-        await staticPublication.locator(".publication-title").hover();
-        expect(await staticPublication.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+        if (await staticPublication.count() > 0) {
+            await staticPublication.scrollIntoViewIfNeeded();
+            await staticPublication.locator(".publication-title").hover();
+            expect(await staticPublication.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+        } else {
+            const simulatedStaticCard = page.locator(".publication-card").nth(1);
+            await simulatedStaticCard.evaluate((el) => el.classList.remove("is-expandable"));
+            await simulatedStaticCard.scrollIntoViewIfNeeded();
+            await simulatedStaticCard.locator(".publication-title").hover();
+            expect(await simulatedStaticCard.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+        }
     });
 
     test("top atmospheric edge fade activates smoothly only in publications and Spotlight search provides suggestions, synonyms, snippets, and recovery", async ({ page, isMobile }) => {
