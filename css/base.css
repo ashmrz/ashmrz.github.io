@@ -15,6 +15,7 @@
     .search-field::before,
     .search-input,
     .search-clear-btn,
+    .search-chip,
     .venue-honor,
     .profile-image,
     .social-link,
@@ -182,6 +183,78 @@
         padding-inline: var(--space-page-inline);
     }
 
+    /* Apple Liquid Glass soft scroll-edge effect — ramps smoothly only once publications glide under the top chrome. */
+    .top-edge-fade {
+        position: fixed;
+        inset: 0 0 auto 0;
+        z-index: 10;
+        height: calc(var(--space-page-inline) + var(--nav-height, 46px) + 1.45rem + env(safe-area-inset-top, 0px));
+        pointer-events: none;
+        visibility: hidden;
+        opacity: var(--top-fade-progress, 0);
+        /* Multi-stop eased scrim prevents Mach banding while keeping scrolling content airy beneath the glass pills. */
+        background: linear-gradient(
+            to bottom,
+            rgba(247, 248, 251, 0.68) 0%,
+            rgba(247, 248, 251, 0.50) 24%,
+            rgba(247, 248, 251, 0.25) 52%,
+            rgba(247, 248, 251, 0.08) 76%,
+            rgba(247, 248, 251, 0.02) 90%,
+            rgba(247, 248, 251, 0) 100%
+        );
+
+        &.is-active {
+            visibility: visible;
+        }
+    }
+
+    @media (hover: hover) and (pointer: fine) and (prefers-reduced-transparency: no-preference) {
+        .top-edge-fade {
+            background: linear-gradient(
+                to bottom,
+                rgba(247, 248, 251, 0.58) 0%,
+                rgba(247, 248, 251, 0.42) 24%,
+                rgba(247, 248, 251, 0.20) 52%,
+                rgba(247, 248, 251, 0.06) 76%,
+                rgba(247, 248, 251, 0.015) 90%,
+                rgba(247, 248, 251, 0) 100%
+            );
+        }
+
+        /* Subtle two-tier progressive feather stays crisp around cards and lets the floating glass pills carry primary refraction. */
+        .top-edge-fade::before,
+        .top-edge-fade::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+        }
+
+        .top-edge-fade::before {
+            -webkit-backdrop-filter: blur(1.5px) saturate(106%);
+            backdrop-filter: blur(1.5px) saturate(106%);
+            -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.55) 42%, transparent 82%);
+            mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.55) 42%, transparent 82%);
+        }
+
+        .top-edge-fade::after {
+            -webkit-backdrop-filter: blur(3px) saturate(110%);
+            backdrop-filter: blur(3px) saturate(110%);
+            -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.35) 26%, transparent 50%);
+            mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.35) 26%, transparent 50%);
+        }
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+        .top-edge-fade {
+            background: linear-gradient(
+                to bottom,
+                rgba(247, 248, 251, 0.82) 0%,
+                rgba(247, 248, 251, 0.56) 42%,
+                rgba(247, 248, 251, 0) 100%
+            );
+        }
+    }
+
     .site-main > section {
         /* Clears the fixed navigation pill when jumping to a section anchor. */
         scroll-margin-top: calc(var(--nav-height, 46px) + 2.5rem + env(safe-area-inset-top, 0px));
@@ -225,6 +298,7 @@
         padding: var(--space-5) 0 2.25rem;
         text-align: center;
         font-size: var(--type-ui);
+        overflow-anchor: none;
 
         p {
             margin: 0;

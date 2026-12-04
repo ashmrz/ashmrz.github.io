@@ -93,6 +93,35 @@ export function initSectionNav() {
     window.addEventListener("resize", syncNavDimensions, { passive: true });
     syncNavDimensions();
 
+    const topEdgeFade = document.querySelector(".top-edge-fade");
+    const publicationsSection = document.getElementById("publications");
+    let scrollFadeFrameId = 0;
+
+    function syncScrolledState() {
+        scrollFadeFrameId = 0;
+        if (!topEdgeFade || !publicationsSection) return;
+
+        // Ramp smoothly from 0 to 1 as the Publications heading and cards glide into the top chrome zone.
+        const chromeBottom = toggleButton.getBoundingClientRect().bottom;
+        const sectionTop = publicationsSection.getBoundingClientRect().top;
+        const rampStart = chromeBottom + 16;
+        const rampDistance = 72;
+        const linear = Math.max(0, Math.min(1, (rampStart - sectionTop) / rampDistance));
+        const eased = linear * linear * (3 - 2 * linear);
+
+        topEdgeFade.style.setProperty("--top-fade-progress", eased.toFixed(3));
+        topEdgeFade.classList.toggle("is-active", eased > 0.001);
+    }
+
+    function scheduleScrolledSync() {
+        if (scrollFadeFrameId) return;
+        scrollFadeFrameId = requestAnimationFrame(syncScrolledState);
+    }
+
+    window.addEventListener("scroll", scheduleScrolledSync, { passive: true });
+    window.addEventListener("resize", scheduleScrolledSync, { passive: true });
+    syncScrolledState();
+
     // Activate a section once it crosses a line 15% below the top of the viewport.
     const scrollSpy = new IntersectionObserver((entries) => {
         for (const entry of entries) {

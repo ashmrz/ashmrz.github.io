@@ -30,16 +30,6 @@ const GLASS_TARGETS = [
         scaleRatio: 0.7,
         specularOpacity: 0.36,
         specularSaturation: 4
-    },
-    {
-        elementId: "search-field",
-        filterId: "lg-search-field",
-        bezelRatio: 0.78,
-        thickness: 88,
-        blur: 3.0,
-        scaleRatio: 0.88,
-        specularOpacity: 0.44,
-        specularSaturation: 6
     }
 ];
 

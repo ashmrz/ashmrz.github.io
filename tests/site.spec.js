@@ -190,6 +190,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await searchInput.press("Enter");
 
         await expect(visibleCards).toHaveCount(1);
+        await expect(page.locator("#search-suggestions")).toBeHidden();
 
         const metrics = await page.evaluate(() => {
             const field = document.getElementById("search-field");
@@ -475,6 +476,32 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await expect(searchInput).not.toBeFocused();
         await expect(page.locator("body")).not.toHaveClass(/search-mobile-expanded/);
 
+        // Tapping the inline clear button while browsing results clears the filter without reopening the keyboard.
+        await page.locator("#publication-search-clear-inline").click();
+        await expect(searchInput).toHaveValue("");
+        await expect(searchInput).not.toBeFocused();
+        await expect(page.locator("body")).not.toHaveClass(/search-mobile-expanded/);
+
+        // Tapping the inline clear button while actively typing keeps the input focused for a new query.
+        await searchInput.click();
+        await expect(searchInput).toBeFocused();
+        await expect(page.locator("body")).toHaveClass(/search-mobile-expanded/);
+        await searchInput.fill("cosmos");
+        await page.locator("#publication-search-clear-inline").click();
+        await expect(searchInput).toHaveValue("");
+        await expect(searchInput).toBeFocused();
+        await expect(page.locator("body")).toHaveClass(/search-mobile-expanded/);
+
+        // Tapping the empty-state "Clear search" button after dismissing the keyboard restores results without reopening it.
+        await searchInput.fill("zzzz-no-publication-match");
+        await searchInput.press("Enter");
+        await expect(page.locator("#publication-empty")).toBeVisible();
+        await expect(searchInput).not.toBeFocused();
+        await page.locator("#publication-search-clear").click();
+        await expect(searchInput).toHaveValue("");
+        await expect(searchInput).not.toBeFocused();
+        await expect(page.locator("#publication-empty")).toBeHidden();
+
         await searchInput.click();
         await expect(searchInput).toBeFocused();
         await expect(page.locator("body")).toHaveClass(/search-mobile-expanded/);
@@ -573,9 +600,12 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         expect(geometry.eduCards).toHaveLength(2);
 
         if (isMobile) {
-            // Mobile: merged hero card and stacked education cards.
+            // Mobile: merged hero card fits cleanly above the fold and education cards stack.
             expect(Math.abs(geometry.research.top - geometry.profile.bottom)).toBeLessThanOrEqual(1);
             expect(geometry.eduCards[1].top).toBeGreaterThanOrEqual(geometry.eduCards[0].bottom);
+            const heroGridBottom = await page.locator(".hero-grid").evaluate((el) => el.getBoundingClientRect().bottom);
+            const viewportHeight = await page.evaluate(() => window.innerHeight);
+            expect(heroGridBottom).toBeLessThanOrEqual(viewportHeight);
             const merged = await page.evaluate(() => {
                 const profileStyle = getComputedStyle(document.querySelector(".profile-card"));
                 const researchStyle = getComputedStyle(document.querySelector(".research-card"));
@@ -669,7 +699,133 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         expect(await staticPublication.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
     });
 
-    test("passes automated WCAG 2.1/2.2 AA accessibility checks across page, nav popover, and lightbox", async ({ page }) => {
+    test("top atmospheric edge fade activates smoothly only in publications and Spotlight search provides suggestions, synonyms, snippets, and recovery", async ({ page, isMobile }) => {
+        await page.goto("/");
+
+        // Top scroll-edge effect stays completely inactive at Home and Experience.
+        const topEdgeFade = page.locator(".top-edge-fade");
+        await expect(topEdgeFade).not.toHaveClass(/is-active/);
+        await page.locator("#experience").scrollIntoViewIfNeeded();
+        await expect(topEdgeFade).not.toHaveClass(/is-active/);
+
+        // Scrolling publication cards beneath the top chrome progressively activates the soft edge effect,
+        // promotes the search dock to fixed at the exact same top coordinate as #nav-current (preventing
+        // mobile Chrome's dynamic URL bar from overlapping it on upward scroll), and keeps the heading visible.
+        const searchInput = page.locator("#publicationSearch");
+        const suggestions = page.locator("#search-suggestions");
+        await page.locator(".publication-card").nth(2).scrollIntoViewIfNeeded();
+        await expect(topEdgeFade).toHaveClass(/is-active/);
+        await expect.poll(() => topEdgeFade.evaluate((el) => parseFloat(getComputedStyle(el).opacity))).toBeGreaterThan(0.9);
+        await expect(page.locator(".publications-header")).toHaveCSS("opacity", "1");
+        const dockedAlignment = await page.evaluate(() => {
+            const dock = document.getElementById("search-dock");
+            const nav = document.getElementById("nav-current");
+            return {
+                isFixed: dock.classList.contains("is-fixed"),
+                position: getComputedStyle(dock).position,
+                topDelta: Math.abs(dock.getBoundingClientRect().top - nav.getBoundingClientRect().top)
+            };
+        });
+        expect(dockedAlignment.isFixed).toBe(true);
+        expect(dockedAlignment.position).toBe("fixed");
+        expect(dockedAlignment.topDelta).toBeLessThanOrEqual(1);
+
+        // Focusing an empty search bar stays clean and serene without Explore or Recent tags.
+        await searchInput.scrollIntoViewIfNeeded();
+        await searchInput.click();
+        await expect(suggestions).toBeHidden();
+        await expect(searchInput).toHaveAttribute("aria-expanded", "false");
+
+        // Typing morphs the single continuous Spotlight glass capsule downward without changing width
+        // or corner curvature, showing clean Suggestions, Top Hits, and desktop ghost completion.
+        const closedBox = await page.locator("#search-field").boundingBox();
+        await searchInput.fill("gauss");
+        await expect(page.locator("#search-field")).toHaveClass(/is-open/);
+        await expect(suggestions).toBeVisible();
+        await expect(searchInput).toHaveAttribute("aria-expanded", "true");
+        await expect(suggestions.locator(".search-option--query")).not.toHaveCount(0);
+        await expect(suggestions.locator(".search-option--paper")).not.toHaveCount(0);
+
+        const openGeometry = await page.locator("#search-field").evaluate((el) => {
+            const rect = el.getBoundingClientRect();
+            const cs = getComputedStyle(el);
+            const list = document.getElementById("search-suggestions");
+            return {
+                width: rect.width,
+                tl: cs.borderTopLeftRadius,
+                tr: cs.borderTopRightRadius,
+                bl: cs.borderBottomLeftRadius,
+                br: cs.borderBottomRightRadius,
+                hasOverflowScrollbar: list.scrollHeight > list.clientHeight
+            };
+        });
+        if (!isMobile) {
+            expect(Math.abs(openGeometry.width - closedBox.width)).toBeLessThanOrEqual(1);
+        }
+        expect(openGeometry.hasOverflowScrollbar).toBe(false);
+        expect(openGeometry.tl).toBe(openGeometry.tr);
+        expect(openGeometry.tl).toBe(openGeometry.bl);
+        expect(openGeometry.tl).toBe(openGeometry.br);
+
+        // Repeatedly typing and clearing queries of varying result counts keeps the search bar pinned at top.
+        const expectedStickyTop = isMobile ? 16 : 24;
+        for (const query of ["egoplay", "", "zzzzzz", ""]) {
+            await searchInput.fill(query);
+            await expect.poll(async () => {
+                const top = await page.locator("#search-field").evaluate((el) => el.getBoundingClientRect().top);
+                return Math.abs(top - expectedStickyTop);
+            }).toBeLessThanOrEqual(2);
+        }
+
+        await searchInput.fill("gauss");
+        await expect(suggestions).toBeVisible();
+
+        if (!isMobile) {
+            await expect(page.locator("#search-ghost .search-ghost-suffix")).not.toBeEmpty();
+            await page.keyboard.press("Tab");
+            await expect(searchInput).toHaveValue(/gaussian/i);
+        }
+
+        // High-signal query suggestions avoid abstract filler noise (for example "cos" suggests Cosmos, not "cost").
+        await searchInput.fill("cos");
+        const cosQueries = await suggestions.locator(".search-option--query").allTextContents();
+        expect(cosQueries.some((text) => /^cosmos$/i.test(text.trim()))).toBe(true);
+        expect(cosQueries.some((text) => /^cost$/i.test(text.trim()))).toBe(false);
+
+        // Domain shorthand synonym ("3dgs") matches Gaussian Splatting papers.
+        await searchInput.fill("3dgs");
+        await searchInput.press("Enter");
+        await expect(suggestions).toBeHidden();
+        await expect(page.locator("#publications-container > article:not([hidden])").first()).toContainText(/Gaussian/i);
+
+        // Abstract-only match shows a highlighted context snippet on the collapsed card.
+        await searchInput.click();
+        await searchInput.fill("ego4d");
+        await searchInput.press("Enter");
+        const egoplayCard = page.locator(".publication-card", { hasText: "EgoPlay" }).first();
+        await expect(egoplayCard.locator(".search-match-snippet mark")).toContainText(/Ego4D/i);
+
+        // Clicking a Top Hit paper from Spotlight suggestions expands its abstract.
+        await searchInput.click();
+        await searchInput.fill("egoplay");
+        await expect(suggestions.locator(".search-option--paper").first()).toBeVisible();
+        await suggestions.locator(".search-option--paper").first().click();
+        await expect(suggestions).toBeHidden();
+        await expect(egoplayCard).toHaveClass(/is-expanded/);
+
+        // Zero-result typo offers recovery chips that restore matching publications.
+        await searchInput.click();
+        await searchInput.fill("gausiannn");
+        await searchInput.press("Enter");
+        await expect(page.locator("#publication-empty")).toBeVisible();
+        const recoveryChip = page.locator("#publication-empty-suggestions .search-chip").first();
+        await expect(recoveryChip).toBeVisible();
+        await recoveryChip.click();
+        await expect(page.locator("#publication-empty")).toBeHidden();
+        await expect.poll(() => page.locator("#publications-container > article:not([hidden])").count()).toBeGreaterThan(0);
+    });
+
+    test("passes automated WCAG 2.1/2.2 AA accessibility checks across page, nav popover, search suggestions, and lightbox", async ({ page }) => {
         await page.goto("/");
         await page.waitForLoadState("networkidle");
 
@@ -685,6 +841,18 @@ test.describe("Website smoke, layout, and interaction checks", () => {
             .analyze();
         expect(popoverAudit.violations).toEqual([]);
         await page.keyboard.press("Escape");
+
+        const searchInput = page.locator("#publicationSearch");
+        await searchInput.scrollIntoViewIfNeeded();
+        await searchInput.click();
+        await searchInput.fill("cosmos");
+        await expect(page.locator("#search-suggestions")).toBeVisible();
+        const searchAudit = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+            .analyze();
+        expect(searchAudit.violations).toEqual([]);
+        await page.locator("#publication-search-clear-inline").click();
+        await searchInput.blur();
 
         const imageTrigger = page.locator("[data-lightbox-trigger]:has(img.image-media)").first();
         await imageTrigger.scrollIntoViewIfNeeded();

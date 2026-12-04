@@ -48,6 +48,7 @@
     </nav>
 
     <div class="site-container">
+        <div class="top-edge-fade" aria-hidden="true"></div>
         <main class="site-main">
             <section id="home" class="hero-section" data-nav-title="Home">
                 <div class="hero-grid">
@@ -146,10 +147,33 @@
                 </div>
                 <div class="publications-search-rail" role="search">
                     <label for="publicationSearch" class="sr-only">Search publications</label>
-                    <div class="search-field" id="search-field">
-                        <!--@icon:magnifying-glass search-icon -->
-                        <input type="search" id="publicationSearch" class="search-input" placeholder="Search publications" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search">
-                        <button type="button" id="publication-search-clear-inline" class="search-clear-btn" aria-label="Clear search" hidden><!--@icon:xmark--></button>
+                    <div class="search-dock" id="search-dock">
+                        <div class="search-field" id="search-field">
+                            <div class="search-bar-row">
+                                <!--@icon:magnifying-glass search-icon -->
+                                <div class="search-input-wrap">
+                                    <span class="search-ghost" id="search-ghost" aria-hidden="true"><span class="search-ghost-prefix"></span><span class="search-ghost-suffix"></span></span>
+                                    <input
+                                        type="search"
+                                        id="publicationSearch"
+                                        class="search-input"
+                                        role="combobox"
+                                        aria-autocomplete="both"
+                                        aria-expanded="false"
+                                        aria-controls="search-suggestions"
+                                        aria-haspopup="listbox"
+                                        placeholder="Search publications"
+                                        autocomplete="off"
+                                        autocapitalize="none"
+                                        autocorrect="off"
+                                        spellcheck="false"
+                                        enterkeyhint="search"
+                                    >
+                                </div>
+                                <button type="button" id="publication-search-clear-inline" class="search-clear-btn" aria-label="Clear search" hidden><!--@icon:xmark--></button>
+                            </div>
+                            <div class="search-suggestions" id="search-suggestions" role="listbox" aria-label="Search suggestions" hidden></div>
+                        </div>
                     </div>
                     <p id="publication-search-status" class="sr-only" role="status" aria-live="polite"></p>
                 </div>
@@ -158,6 +182,7 @@
                 </div>
                 <div class="publication-empty" id="publication-empty" hidden>
                     <p>No publications match <q id="publication-empty-term"></q>.</p>
+                    <div class="publication-empty-suggestions" id="publication-empty-suggestions" hidden></div>
                     <button type="button" class="project-link" id="publication-search-clear">Clear search</button>
                 </div>
             </section>

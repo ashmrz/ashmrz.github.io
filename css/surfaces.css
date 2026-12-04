@@ -82,8 +82,7 @@
      * pseudo-border so the SVG refraction filter draws the crisp edge highlight alone.
      */
     .nav-current.has-liquid-glass::before,
-    .nav-list.has-liquid-glass::before,
-    .search-field.has-liquid-glass::before {
+    .nav-list.has-liquid-glass::before {
         display: none;
     }
 
@@ -119,47 +118,6 @@
         box-shadow:
             0 0 0 0.5px rgba(15, 23, 42, 0.07),
             0 14px 40px rgba(15, 23, 42, 0.16);
-    }
-
-    .search-field.has-liquid-glass {
-        background: rgba(255, 255, 255, 0.68);
-        border-color: transparent;
-        box-shadow:
-            0 0 0 0.5px rgba(15, 23, 42, 0.06),
-            0 4px 18px rgba(15, 23, 42, 0.1);
-
-        &.is-stuck {
-            background: rgba(255, 255, 255, 0.88);
-            box-shadow:
-                0 0 0 0.5px rgba(15, 23, 42, 0.09),
-                0 8px 26px rgba(15, 23, 42, 0.14);
-        }
-
-        &:focus-within {
-            background: rgba(255, 255, 255, 0.95);
-            border-color: transparent;
-            box-shadow:
-                0 0 0 0.5px rgba(15, 23, 42, 0.12),
-                0 12px 32px rgba(15, 23, 42, 0.16);
-        }
-    }
-
-    @media (hover: hover) {
-        .search-field.has-liquid-glass:not(:focus-within):hover {
-            background: rgba(255, 255, 255, 0.82);
-            border-color: transparent;
-            box-shadow:
-                0 0 0 0.5px rgba(15, 23, 42, 0.09),
-                0 6px 22px rgba(15, 23, 42, 0.13);
-        }
-
-        .search-field.has-liquid-glass.is-stuck:not(:focus-within):hover {
-            background: rgba(255, 255, 255, 0.93);
-            border-color: transparent;
-            box-shadow:
-                0 0 0 0.5px rgba(15, 23, 42, 0.1),
-                0 10px 28px rgba(15, 23, 42, 0.16);
-        }
     }
 
     @media (prefers-reduced-transparency: reduce) {

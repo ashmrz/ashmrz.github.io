@@ -83,6 +83,14 @@ function initAbstractToggles(container) {
 
         toggleAbstract(card);
     });
+
+    return {
+        expandAbstract(card) {
+            if (card?.classList.contains("is-expandable") && !card.classList.contains("is-expanded")) {
+                toggleAbstract(card);
+            }
+        }
+    };
 }
 
 /** Wires abstract toggles, lazy video playback, the media lightbox, and publication search. */
@@ -90,8 +98,8 @@ export function initPublications({ closeNavMenu }) {
     const container = document.getElementById("publications-container");
     if (!container) return;
 
-    initAbstractToggles(container);
+    const { expandAbstract } = initAbstractToggles(container);
     initLazyVideos(container);
     initMediaLightbox(container);
-    initPublicationSearch(container, { closeNavMenu });
+    initPublicationSearch(container, { closeNavMenu, expandAbstract });
 }
