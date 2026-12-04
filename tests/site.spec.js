@@ -955,20 +955,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await expect.poll(() => page.locator("#publications-container > article:not([hidden])").count()).toBeGreaterThan(0);
     });
 
-    test("stable paper deep-links scroll cleanly below search, expand the abstract, and copy canonical URLs", async ({ page }) => {
-        await page.addInitScript(() => {
-            window.__copiedText = null;
-            Object.defineProperty(navigator, "clipboard", {
-                configurable: true,
-                value: {
-                    writeText(text) {
-                        window.__copiedText = text;
-                        return Promise.resolve();
-                    }
-                }
-            });
-        });
-
+    test("stable paper deep-links scroll cleanly below search and expand the target abstract", async ({ page }) => {
         // 1. Direct deep-link arrival at /#3dgut
         await page.goto("/#3dgut");
 
@@ -999,20 +986,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         expect(jsonLdArticleIds).toContain("https://ashmrz.github.io/#spin-nerf");
         expect(jsonLdArticleIds).toContain("https://ashmrz.github.io/#phd-thesis");
 
-        // 2. Clicking the copy-link icon updates URL hash and copies clean canonical link without toggling the abstract.
-        const spinNerfCard = page.locator("#spin-nerf");
-        await spinNerfCard.scrollIntoViewIfNeeded();
-        const permalink = spinNerfCard.locator("a.paper-permalink");
-        await permalink.click();
-
-        await expect(page).toHaveURL(/#spin-nerf$/);
-        await expect(permalink).toHaveClass(/is-copied/);
-        await expect(spinNerfCard).not.toHaveClass(/is-expanded/);
-        const copied = await page.evaluate(() => window.__copiedText);
-        expect(copied).toMatch(/\/#spin-nerf$/);
-        expect(copied).not.toContain("?q=");
-
-        // 3. Hash navigation clears an active search filter if needed and expands only the target paper.
+        // 2. Hash navigation clears an active search filter if needed and expands only the target paper.
         const searchInput = page.locator("#publicationSearch");
         await searchInput.fill("cosmos");
         await expect(page.locator("#phd-thesis")).toBeHidden();
@@ -1026,6 +1000,60 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await expect(thesisCard).toHaveClass(/is-expanded/);
         await expect(page.locator(".publication-card.is-expanded")).toHaveCount(1);
         await expect(searchInput).toHaveValue("");
+    });
+
+    test("clickable co-authors filter exact collaborations, unify name variants, and toggle off cleanly", async ({ page }) => {
+        await page.goto("/");
+
+        const searchInput = page.locator("#publicationSearch");
+
+        // Ashkan Mirzaei remains emphasized text rather than a self-filter link.
+        await expect(page.locator('a.author-filter[data-author-filter="Ashkan Mirzaei"]')).toHaveCount(0);
+
+        // 1. Clicking "Huan Ling" matches only exact collaborations (no fuzzy false positive on DELTAv2) without toggling the abstract.
+        const l4gmCard = page.locator('[id="l4gm"]');
+        await l4gmCard.scrollIntoViewIfNeeded();
+        const huanLingLink = l4gmCard.locator('a.author-filter[data-author-filter="Huan Ling"]');
+        await expect(huanLingLink).toHaveAttribute("href", "/?q=Huan+Ling");
+        await expect(huanLingLink).toHaveAttribute("title", "Filter by Huan Ling (2 papers)");
+        await huanLingLink.click();
+
+        await expect(searchInput).toHaveValue("Huan Ling");
+        await expect(page).toHaveURL(/\?q=Huan\+Ling$/);
+        await expect(page.locator("#publications-container > article:not([hidden])")).toHaveCount(2);
+        await expect(page.locator('[id="bullet-timer"]')).toBeVisible();
+        await expect(l4gmCard).toBeVisible();
+        await expect(page.locator('[id="deltav2"]')).toBeHidden();
+        await expect(l4gmCard).not.toHaveClass(/is-expanded/);
+        await expect(huanLingLink).toHaveClass(/is-active/);
+        await expect(huanLingLink).toHaveAttribute("aria-current", "true");
+
+        // 2. Clicking the active co-author name again clears the filter cleanly.
+        await huanLingLink.click();
+        await expect(searchInput).toHaveValue("");
+        await expect(page).not.toHaveURL(/[?&]q=/);
+        await expect(page.locator("#publications-container > article:not([hidden])")).toHaveCount(papersData.length);
+        await expect(huanLingLink).not.toHaveClass(/is-active/);
+        await expect(huanLingLink).not.toHaveAttribute("aria-current");
+
+        // 3. Name variants (Gordon Guocheng Qian / Guocheng Gordon Qian / Guocheng Qian) unify cleanly across all 3 papers.
+        const egoplayCard = page.locator('[id="egoplay"]');
+        await egoplayCard.scrollIntoViewIfNeeded();
+        await egoplayCard.locator('a.author-filter[data-author-filter="Guocheng Qian"]').click();
+
+        await expect(searchInput).toHaveValue("Guocheng Qian");
+        await expect(page.locator("#publications-container > article:not([hidden])")).toHaveCount(3);
+        await expect(page.locator('[id="egoplay"]')).toBeVisible();
+        await expect(page.locator('[id="easyv2v"]')).toBeVisible();
+        await expect(page.locator('[id="deltav2"]')).toBeVisible();
+        await expect(page.locator('a.author-filter.is-active[data-author-filter="Guocheng Qian"]')).toHaveCount(3);
+
+        // 4. Team credit ("NVIDIA Cosmos Team") is also clickable while Ashkan remains bold inside the parenthetical.
+        await page.locator("#publication-search-clear-inline").click();
+        const cosmos3Card = page.locator('[id="cosmos-3"]');
+        await cosmos3Card.scrollIntoViewIfNeeded();
+        await cosmos3Card.locator('a.author-filter[data-author-filter="NVIDIA Cosmos Team"]').click();
+        await expect(page.locator("#publications-container > article:not([hidden])")).toHaveCount(2);
     });
 
     test("passes automated WCAG 2.1/2.2 AA accessibility checks across page, nav popover, search suggestions, and lightbox", async ({ page }) => {

@@ -291,78 +291,7 @@ function resolvePaperCardFromHash(container) {
     return target;
 }
 
-async function copyTextToClipboard(text) {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-        try {
-            await navigator.clipboard.writeText(text);
-            return true;
-        } catch {
-            // Fall through to execCommand fallback when clipboard API is blocked.
-        }
-    }
-
-    try {
-        const textarea = document.createElement("textarea");
-        textarea.value = text;
-        textarea.setAttribute("readonly", "");
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        textarea.style.pointerEvents = "none";
-        document.body.append(textarea);
-        textarea.select();
-        const copied = document.execCommand("copy");
-        textarea.remove();
-        return copied;
-    } catch {
-        return false;
-    }
-}
-
 function initPaperDeepLinks(container, { ensureCardVisible, focusPaperCard }) {
-    const copyResetTimers = new WeakMap();
-    const copyStatusRegion = document.createElement("p");
-    copyStatusRegion.className = "sr-only";
-    copyStatusRegion.setAttribute("role", "status");
-    copyStatusRegion.setAttribute("aria-live", "polite");
-    container.after(copyStatusRegion);
-
-    container.addEventListener("click", (event) => {
-        const permalink = event.target.closest("a.paper-permalink");
-        if (!permalink) return;
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-
-        event.preventDefault();
-
-        const card = permalink.closest(".publication-card");
-        const slug = card?.id;
-        if (!slug) return;
-
-        const nextUrl = `${window.location.pathname}${window.location.search}#${slug}`;
-        const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-        if (nextUrl !== currentUrl) {
-            window.history.replaceState(null, "", nextUrl);
-        }
-
-        const canonicalUrl = `${window.location.origin}${window.location.pathname}#${slug}`;
-        const title = card.querySelector(".publication-title")?.textContent.trim() || slug;
-
-        copyTextToClipboard(canonicalUrl).then((copied) => {
-            if (!copied) return;
-            const previousTimer = copyResetTimers.get(permalink);
-            if (previousTimer) clearTimeout(previousTimer);
-
-            permalink.classList.add("is-copied");
-            permalink.title = "Link copied";
-            copyStatusRegion.textContent = `Copied link to ${title}`;
-
-            copyResetTimers.set(permalink, setTimeout(() => {
-                permalink.classList.remove("is-copied");
-                permalink.title = "Copy link";
-                copyResetTimers.delete(permalink);
-            }, 1800));
-        });
-    });
-
     function navigateToHashPaper({ instant = false } = {}) {
         const card = resolvePaperCardFromHash(container);
         if (!card) return false;

@@ -5,6 +5,13 @@ import { renderIcon } from "./icons.mjs";
 import { getAv1Path, getPaperSlug, getPosterPath, isVideo } from "./site-content.mjs";
 
 const HIGHLIGHTED_AUTHOR = "Ashkan Mirzaei";
+const AUTHOR_CANONICAL_ALIASES = new Map([
+    ["gordon guocheng qian", "Guocheng Qian"],
+    ["guocheng gordon qian", "Guocheng Qian"],
+    ["riccardo de lutio", "Riccardo de Lutio"]
+]);
+const TEAM_INCLUDING_AUTHOR_PATTERN = /^(.+?)\s*(\(including Ashkan Mirzaei\))$/i;
+const AUTHOR_MARKER_PATTERN = /^(.+?)([*†‡]*)$/;
 const PAPER_URL_PATTERNS = [/^https?:\/\/(www\.)?arxiv\.org\//i, /\.pdf(?:[?#].*)?$/i];
 const VENUE_HONOR_PATTERN = /^(.+?)\s*\(([^()]+)\)\s*$/;
 const ABSTRACT_URL_PATTERN = /https?:\/\/[^\s<>"]+/g;
@@ -38,9 +45,75 @@ function renderVenue(venue) {
     return `<div class="publication-venue"><span class="venue-badge">${escapeHtml(baseVenue.trim())}</span> <span class="venue-honor">${escapeHtml(honor.trim())}</span></div>`;
 }
 
-function renderAuthors(authors) {
+function canonicalizeAuthorName(name) {
+    const withoutMiddleInitial = name.replace(/\b[A-Z]\.\s+/g, "").replace(/\s+/g, " ").trim();
+    return AUTHOR_CANONICAL_ALIASES.get(withoutMiddleInitial.toLowerCase()) || withoutMiddleInitial;
+}
+
+function parseAuthorEntries(authors) {
+    return authors.split(",").map((segment) => {
+        const trimmed = segment.trim();
+        const teamMatch = TEAM_INCLUDING_AUTHOR_PATTERN.exec(trimmed);
+        if (teamMatch) {
+            const teamName = teamMatch[1].trim();
+            return {
+                kind: "team",
+                teamName,
+                canonical: canonicalizeAuthorName(teamName),
+                suffix: teamMatch[2]
+            };
+        }
+
+        const markerMatch = AUTHOR_MARKER_PATTERN.exec(trimmed);
+        const baseName = (markerMatch ? markerMatch[1] : trimmed).trim();
+        const markers = markerMatch ? markerMatch[2] : "";
+        if (baseName.toLowerCase() === HIGHLIGHTED_AUTHOR.toLowerCase()) {
+            return { kind: "self", baseName, markers };
+        }
+
+        return {
+            kind: "coauthor",
+            baseName,
+            canonical: canonicalizeAuthorName(baseName),
+            markers
+        };
+    });
+}
+
+function buildCoAuthorCounts(papers) {
+    const counts = new Map();
+    for (const paper of papers) {
+        const seenInPaper = new Set();
+        for (const entry of parseAuthorEntries(paper.authors)) {
+            if (entry.kind === "self") continue;
+            const key = entry.canonical.toLowerCase();
+            if (seenInPaper.has(key)) continue;
+            seenInPaper.add(key);
+            counts.set(key, (counts.get(key) || 0) + 1);
+        }
+    }
+    return counts;
+}
+
+function renderCoAuthorLink(displayName, canonicalName, coAuthorCounts) {
+    const count = coAuthorCounts.get(canonicalName.toLowerCase()) || 1;
+    const countLabel = count === 1 ? "1 paper" : `${count} papers`;
+    const query = new URLSearchParams({ q: canonicalName }).toString();
+    return `<a href="/?${escapeHtml(query)}" class="author-filter" data-author-filter="${escapeHtml(canonicalName)}" title="Filter by ${escapeHtml(canonicalName)} (${countLabel})">${escapeHtml(displayName)}</a>`;
+}
+
+function renderAuthors(authors, coAuthorCounts) {
     const highlighted = escapeHtml(HIGHLIGHTED_AUTHOR);
-    return escapeHtml(authors).replace(highlighted, `<strong>${highlighted}</strong>`);
+    return parseAuthorEntries(authors).map((entry) => {
+        if (entry.kind === "self") {
+            return `<strong>${escapeHtml(entry.baseName)}</strong>${escapeHtml(entry.markers)}`;
+        }
+        if (entry.kind === "team") {
+            const suffix = escapeHtml(entry.suffix).replace(highlighted, `<strong>${highlighted}</strong>`);
+            return `${renderCoAuthorLink(entry.teamName, entry.canonical, coAuthorCounts)} ${suffix}`;
+        }
+        return `${renderCoAuthorLink(entry.baseName, entry.canonical, coAuthorCounts)}${escapeHtml(entry.markers)}`;
+    }).join(", ");
 }
 
 function renderAuthorsNote(paper) {
@@ -97,8 +170,7 @@ function renderLinks(paper, slug) {
         items.push(`<button type="button" class="abstract-toggle" aria-expanded="false" aria-controls="abstract-${escapeHtml(slug)}" aria-label="Abstract: ${escapeHtml(paper.title)}">Abstract${renderIcon("chevron-down", "abstract-chevron")}</button>`);
     }
 
-    items.push(`<a href="#${escapeHtml(slug)}" class="paper-permalink" aria-label="Copy link to ${escapeHtml(paper.title)}" title="Copy link"><span class="paper-permalink-icon paper-permalink-icon--link">${renderIcon("link")}</span><span class="paper-permalink-icon paper-permalink-icon--check">${renderIcon("check")}</span></a>`);
-
+    if (items.length === 0) return "";
     return `<div class="publication-links">${items.join("")}</div>`;
 }
 
@@ -182,7 +254,7 @@ function renderAbstract(paper, slug) {
     return `<div class="abstract-content" id="abstract-${escapeHtml(slug)}"><div class="abstract-inner"><p>${renderAbstractText(paper.abstract)}</p></div></div>`;
 }
 
-function renderPublication(paper, index) {
+function renderPublication(paper, index, coAuthorCounts) {
     const slug = getPaperSlug(paper);
     const classes = ["surface-card", "publication-card", paper.abstract ? "is-expandable" : ""]
         .filter(Boolean)
@@ -197,7 +269,7 @@ function renderPublication(paper, index) {
                 <div class="publication-body">
                     ${renderVenue(paper.venue)}
                     <h3 class="publication-title">${escapeHtml(paper.title)}</h3>
-                    <p class="publication-authors">${renderAuthors(paper.authors)}</p>
+                    <p class="publication-authors">${renderAuthors(paper.authors, coAuthorCounts)}</p>
                     ${renderAuthorsNote(paper)}
                     ${renderLinks(paper, slug)}
                 </div>
@@ -218,7 +290,8 @@ export function renderPublicationLegend(papers) {
 
 /** Renders publication cards in file order (newest first). */
 export function renderPublications(papers) {
-    return papers.map(renderPublication).join("\n");
+    const coAuthorCounts = buildCoAuthorCounts(papers);
+    return papers.map((paper, index) => renderPublication(paper, index, coAuthorCounts)).join("\n");
 }
 
 function renderExperienceItem(item) {

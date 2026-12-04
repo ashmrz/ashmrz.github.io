@@ -83,6 +83,13 @@ if (fs.existsSync(builtHtmlPath)) {
         problems.push(`Rendered ${publicationCount} publication cards for ${content.papers.length} papers`);
     }
 
+    if (!builtHtml.includes('class="author-filter"')) {
+        problems.push("Built HTML is missing clickable co-author filter links");
+    }
+    if (/data-author-filter="Ashkan Mirzaei"/i.test(builtHtml)) {
+        problems.push("Built HTML should not render Ashkan Mirzaei as a co-author filter link");
+    }
+
     const experienceCount = countOccurrences(builtHtml, /<article class="surface-card timeline-item"/g);
     if (experienceCount !== content.experience.length) {
         problems.push(`Rendered ${experienceCount} timeline items for ${content.experience.length} experience entries`);

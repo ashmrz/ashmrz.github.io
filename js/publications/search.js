@@ -291,6 +291,10 @@ function initStickySearchBar(dock, field, input, { closeNavMenu }) {
 }
 
 function buildPublicationIndex(container) {
+    const authorIndex = new Map();
+    const authorKeyByVariant = new Map();
+    const authorLinks = [];
+
     const entries = Array.from(container.children, (card, index) => {
         const venueBase = card.querySelector(".venue-badge")?.textContent.trim() || "";
         const venueHonor = card.querySelector(".venue-honor")?.textContent.trim() || "";
@@ -303,6 +307,35 @@ function buildPublicationIndex(container) {
         const image = card.querySelector("img.image-media");
         const thumbSrc = video?.dataset.poster || image?.getAttribute("src") || "";
 
+        const coAuthors = [];
+        for (const link of card.querySelectorAll("a.author-filter[data-author-filter]")) {
+            const canonical = link.dataset.authorFilter?.trim();
+            if (!canonical) continue;
+            const key = canonical.toLowerCase();
+            const display = link.textContent.trim();
+            link.dataset.filterTitle = link.title;
+            authorLinks.push({ link, key, canonical });
+            coAuthors.push(canonical);
+
+            authorKeyByVariant.set(key, key);
+            if (display) {
+                authorKeyByVariant.set(display.toLowerCase(), key);
+            }
+
+            let record = authorIndex.get(key);
+            if (!record) {
+                record = { canonical, ids: [], termsById: new Map() };
+                authorIndex.set(key, record);
+            }
+            if (!record.termsById.has(index)) {
+                record.ids.push(index);
+                record.termsById.set(index, []);
+            }
+            const terms = record.termsById.get(index);
+            if (display && !terms.includes(display)) terms.push(display);
+            if (!terms.includes(canonical)) terms.push(canonical);
+        }
+
         return {
             id: index,
             card,
@@ -311,6 +344,7 @@ function buildPublicationIndex(container) {
             venueHonor,
             title,
             authors,
+            coAuthors,
             abstract,
             paperUrl,
             thumbSrc,
@@ -333,7 +367,7 @@ function buildPublicationIndex(container) {
     });
     searchIndex.addAll(entries);
 
-    return { entries, entryById, searchIndex };
+    return { entries, entryById, searchIndex, authorIndex, authorKeyByVariant, authorLinks };
 }
 
 function syncQueryParam(query, { dropPaperHash = false } = {}) {
@@ -391,7 +425,7 @@ export function initPublicationSearch(container, { closeNavMenu, expandAbstract,
         ? initStickySearchBar(dock, field, input, { closeNavMenu })
         : { syncStickyElevation() {} };
 
-    const { entries, entryById, searchIndex } = buildPublicationIndex(container);
+    const { entries, entryById, searchIndex, authorIndex, authorKeyByVariant, authorLinks } = buildPublicationIndex(container);
     const activeAnimations = new Set();
     let debounceTimerId;
     let previousSignature = entries.map((entry) => entry.id).join(",");
@@ -451,6 +485,15 @@ export function initPublicationSearch(container, { closeNavMenu, expandAbstract,
             return {
                 matchedIds: entries.map((entry) => entry.id),
                 termsById: new Map()
+            };
+        }
+
+        const exactAuthorKey = authorKeyByVariant.get(query.toLowerCase());
+        const exactAuthor = exactAuthorKey ? authorIndex.get(exactAuthorKey) : null;
+        if (exactAuthor) {
+            return {
+                matchedIds: [...exactAuthor.ids],
+                termsById: new Map(exactAuthor.termsById)
             };
         }
 
@@ -531,6 +574,21 @@ export function initPublicationSearch(container, { closeNavMenu, expandAbstract,
         }
     }
 
+    function syncActiveAuthorLinks(trimmedQuery) {
+        const activeAuthorKey = authorKeyByVariant.get(trimmedQuery.toLowerCase()) || "";
+
+        for (const { link, key, canonical } of authorLinks) {
+            const isActive = activeAuthorKey !== "" && key === activeAuthorKey;
+            link.classList.toggle("is-active", isActive);
+            if (isActive) {
+                link.setAttribute("aria-current", "true");
+            } else {
+                link.removeAttribute("aria-current");
+            }
+            link.title = isActive ? `Clear ${canonical} filter` : (link.dataset.filterTitle || "");
+        }
+    }
+
     function updateDom(matchedIds, termsById, rawValue, trimmedQuery) {
         const matchedSet = new Set(matchedIds);
         const orderedEntries = [
@@ -576,6 +634,7 @@ export function initPublicationSearch(container, { closeNavMenu, expandAbstract,
             suggestions.renderEmptyRecovery(matchedIds.length === 0 ? trimmedQuery : "");
         }
 
+        syncActiveAuthorLinks(trimmedQuery);
         syncAbstractSnippets(matchedSet, termsById, trimmedQuery);
         syncHighlights(matchedIds, termsById, trimmedQuery);
     }
@@ -770,6 +829,30 @@ export function initPublicationSearch(container, { closeNavMenu, expandAbstract,
     });
     inlineClearButton?.addEventListener("click", () => clearSearch());
     emptyClearButton?.addEventListener("click", () => clearSearch());
+
+    container.addEventListener("click", (event) => {
+        const link = event.target.closest("a.author-filter[data-author-filter]");
+        if (!link) return;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        if (window.getSelection()?.toString().trim()) return;
+
+        event.preventDefault();
+
+        const authorName = link.dataset.authorFilter?.trim();
+        if (!authorName) return;
+
+        clearTimeout(debounceTimerId);
+        suggestions.close();
+
+        const activeAuthorKey = authorKeyByVariant.get(input.value.trim().toLowerCase());
+        const isAlreadyActive = activeAuthorKey === authorName.toLowerCase();
+        input.value = isAlreadyActive ? "" : authorName;
+        applyFilter({ fromUserInput: true });
+
+        if (document.activeElement === input && mediaQueries.touchDevice.matches) {
+            input.blur();
+        }
+    });
 
     // On phones, dock the expanding search pill immediately so a smooth scroll never races the keyboard or URL bar.
     input.addEventListener("focus", () => {

@@ -136,10 +136,12 @@ function buildVocabulary(entries, findMatches) {
             addPhrase(entry.title.slice(0, colonIndex), 9);
         }
 
-        // Individual co-authors (excluding long parenthetical team strings).
-        for (const rawAuthor of entry.authors.split(",")) {
-            const cleaned = rawAuthor.replace(/[*†‡()]/g, "").trim();
-            if (cleaned.length >= 4 && cleaned.length <= 32 && !/including|team/i.test(cleaned)) {
+        // Individual canonical co-authors (unifying middle-initial and name-order variants).
+        const candidateAuthors = Array.isArray(entry.coAuthors) && entry.coAuthors.length > 0
+            ? entry.coAuthors
+            : entry.authors.split(",").map((rawAuthor) => rawAuthor.replace(/[*†‡()]/g, "").trim());
+        for (const cleaned of candidateAuthors) {
+            if (cleaned.length >= 4 && cleaned.length <= 32 && !/including/i.test(cleaned)) {
                 addPhrase(cleaned, 5);
             }
         }
