@@ -7,7 +7,6 @@
         grid-template-rows: auto 1fr;
         column-gap: var(--space-4);
         align-items: start;
-        overflow-anchor: none;
 
         /* Hold at least one full viewport while filtering so sparse/empty results can always anchor the search bar at top. */
         &.is-searching {
@@ -967,7 +966,7 @@
             color: #fff;
             font-size: 0.625rem;
             font-weight: 600;
-            line-height: 1.2;
+            line-height: 1.5;
         }
     }
 

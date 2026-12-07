@@ -44,6 +44,7 @@ function compensateAnchorScroll(anchorCard, applyMutation) {
 
 function initAbstractToggles(container) {
     const activeAnimations = new WeakMap();
+    const anchoredCollapses = new Set();
 
     function clearDrawerInlineStyles(drawer) {
         drawer.style.height = "";
@@ -63,15 +64,22 @@ function initAbstractToggles(container) {
         card.querySelector(".abstract-toggle")?.setAttribute("aria-expanded", String(isExpanded));
     }
 
-    function collapseAnchoredDrawer(drawer, startHeight, startOpacity, anchorCard) {
+    function collapseAnchoredDrawer(card, drawer, startHeight, startOpacity, anchorCard) {
         let frameId = 0;
         let cancelled = false;
         let pendingScrollDelta = 0;
+        let currentAnchor = anchorCard;
         const startTime = performance.now();
 
         const controller = {
+            card,
+            setAnchor(nextAnchor) {
+                currentAnchor = nextAnchor;
+                pendingScrollDelta = 0;
+            },
             cancel() {
                 cancelled = true;
+                anchoredCollapses.delete(controller);
                 if (frameId) {
                     cancelAnimationFrame(frameId);
                     frameId = 0;
@@ -81,16 +89,17 @@ function initAbstractToggles(container) {
         };
 
         activeAnimations.set(drawer, controller);
+        anchoredCollapses.add(controller);
 
         function applyAnchoredMutation(mutate, flushRemainder = false) {
-            if (!anchorCard || anchorCard.hidden) {
+            if (!currentAnchor || currentAnchor.hidden) {
                 mutate();
                 return;
             }
 
-            const topBefore = anchorCard.getBoundingClientRect().top;
+            const topBefore = currentAnchor.getBoundingClientRect().top;
             mutate();
-            pendingScrollDelta += anchorCard.getBoundingClientRect().top - topBefore;
+            pendingScrollDelta += currentAnchor.getBoundingClientRect().top - topBefore;
 
             const scrollStep = flushRemainder ? Math.round(pendingScrollDelta) : Math.trunc(pendingScrollDelta);
             if (scrollStep !== 0) {
@@ -111,6 +120,7 @@ function initAbstractToggles(container) {
 
             if (progress >= 1) {
                 activeAnimations.delete(drawer);
+                anchoredCollapses.delete(controller);
                 applyAnchoredMutation(() => {
                     clearDrawerInlineStyles(drawer);
                 }, true);
@@ -125,6 +135,19 @@ function initAbstractToggles(container) {
         }
 
         frameId = requestAnimationFrame(step);
+    }
+
+    function retargetAnchoredCollapses(targetCard, { preserveAnchor = true } = {}) {
+        if (anchoredCollapses.size === 0) return;
+        const targetTop = targetCard.getBoundingClientRect().top;
+
+        for (const controller of anchoredCollapses) {
+            if (controller.card === targetCard) continue;
+            const shouldAnchor = preserveAnchor
+                && !controller.card.hidden
+                && controller.card.getBoundingClientRect().top < targetTop;
+            controller.setAnchor(shouldAnchor ? targetCard : null);
+        }
     }
 
     function setCardExpanded(card, isExpanding, { instant = false, anchorCard = null } = {}) {
@@ -178,7 +201,7 @@ function initAbstractToggles(container) {
                 drawer.style.visibility = "visible";
                 setExpandedState(card, false);
             });
-            collapseAnchoredDrawer(drawer, startHeight, startOpacity, anchorCard);
+            collapseAnchoredDrawer(card, drawer, startHeight, startOpacity, anchorCard);
             return;
         }
 
@@ -219,6 +242,7 @@ function initAbstractToggles(container) {
     }
 
     function collapseOtherCards(targetCard, { instant = false, preserveAnchor = true } = {}) {
+        retargetAnchoredCollapses(targetCard, { preserveAnchor });
         const targetTop = targetCard.getBoundingClientRect().top;
         const openCards = Array.from(container.querySelectorAll(".publication-card.is-expanded"))
             .filter((openCard) => openCard !== targetCard);
@@ -244,6 +268,8 @@ function initAbstractToggles(container) {
         const isExpanding = !card.classList.contains("is-expanded");
         if (isExpanding) {
             collapseOtherCards(card);
+        } else {
+            retargetAnchoredCollapses(card, { preserveAnchor: true });
         }
         setCardExpanded(card, isExpanding);
     }

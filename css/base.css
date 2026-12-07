@@ -33,13 +33,10 @@
 }
 
 @layer base {
-    * {
-        -webkit-font-smoothing: antialiased;
-        -moz-osx-font-smoothing: grayscale;
-    }
-
     html {
         scroll-behavior: smooth;
+        /* Prevent browser scroll anchoring on lower sections (e.g. Gallery) from pushing disclosures upward. */
+        overflow-anchor: none;
     }
 
     body {
@@ -53,6 +50,10 @@
         font-family: var(--font-family-sans);
         font-size: var(--type-body);
         line-height: var(--leading-normal);
+        /* Bypass 1x-DPR TrueType hinting snaps that shave Poppins cap tops (e.g. S, F). */
+        text-rendering: geometricPrecision;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
     }
 
     body::before {
@@ -297,7 +298,6 @@
         padding: var(--space-5) 0 2.25rem;
         text-align: center;
         font-size: var(--type-ui);
-        overflow-anchor: none;
 
         p {
             margin: 0;

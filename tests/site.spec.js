@@ -446,6 +446,33 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         }));
         expect(firstMetrics.finalDrift).toBeLessThanOrEqual(1.5);
         expect(firstMetrics.maxDrift).toBeLessThanOrEqual(1.5);
+
+        // 4. Expanding the last publication while the Gallery section is in view expands strictly downward (never anchored upward).
+        const lastCard = cards.last();
+        await firstCard.locator(".abstract-toggle").click();
+        await expect(firstCard).not.toHaveClass(/is-expanded/);
+        await expect.poll(() => firstCard.locator(".abstract-content").evaluate((el) => el.getAnimations().length)).toBe(0);
+
+        await lastCard.evaluate((el) => {
+            const docTop = window.scrollY + el.getBoundingClientRect().top;
+            window.scrollTo({ top: Math.max(0, docTop - 220), behavior: "instant" });
+        });
+        const galleryTop = await page.locator("#gallery").evaluate((el) => el.getBoundingClientRect().top);
+        const viewportHeight = await page.evaluate(() => window.innerHeight);
+        expect(galleryTop).toBeLessThan(viewportHeight);
+
+        const bottomBefore = await lastCard.evaluate((el) => el.getBoundingClientRect().bottom);
+        await clickToggleAndMeasureDrift(lastCard);
+        await expect(lastCard).toHaveClass(/is-expanded/);
+        await expect.poll(() => lastCard.locator(".abstract-content").evaluate((el) => el.getAnimations().length)).toBe(0);
+        const lastMetrics = await lastCard.evaluate((el) => ({
+            finalDrift: Math.abs(window.__getAbstractLayoutTop(el) - window.__abstractClickTop),
+            maxDrift: window.__abstractMaxDrift,
+            bottomAfter: el.getBoundingClientRect().bottom
+        }));
+        expect(lastMetrics.finalDrift).toBeLessThanOrEqual(1.5);
+        expect(lastMetrics.maxDrift).toBeLessThanOrEqual(1.5);
+        expect(lastMetrics.bottomAfter - bottomBefore).toBeGreaterThan(80);
     });
 
     test("lazy-loaded preview videos attach AV1 first with H.264 fallback", async ({ page }) => {

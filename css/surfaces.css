@@ -170,7 +170,7 @@
      * Applied on the static shell wrapper (not the scrolling child) so hardware-decoded
      * videos, card shadows, and borders composite uniformly from top to bottom.
      * Sampled densely along S(t)^1.8 (quintic smootherstep) for C2 continuity with zero
-     * Mach banding and even fade-out across dark top/bottom edges and bright midtones.
+     * Mach banding and identical fade width across both carousels.
      */
     :is(.timeline-shell, .gallery-shell) {
         --scroll-edge-fade: 3.25rem;

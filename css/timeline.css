@@ -163,7 +163,7 @@
             margin: 0 0 var(--space-1);
             color: var(--text-secondary);
             font-size: var(--type-body-sm);
-            line-height: 1.45;
+            line-height: var(--leading-snug);
         }
 
         .time-range {
