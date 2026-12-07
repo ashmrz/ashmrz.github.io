@@ -95,6 +95,11 @@ if (fs.existsSync(builtHtmlPath)) {
         problems.push(`Rendered ${experienceCount} timeline items for ${content.experience.length} experience entries`);
     }
 
+    const galleryCount = countOccurrences(builtHtml, /<figure class="gallery-item/g);
+    if (galleryCount !== content.gallery.length) {
+        problems.push(`Rendered ${galleryCount} gallery items for ${content.gallery.length} gallery videos`);
+    }
+
     const jsonLdMatch = builtHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
     if (!jsonLdMatch) {
         problems.push("Missing JSON-LD structured data block in dist/index.html");

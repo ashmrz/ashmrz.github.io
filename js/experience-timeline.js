@@ -1,6 +1,7 @@
 import { mediaQueries } from "./media-queries.js";
 
 const EDGE_THRESHOLD_PX = 2;
+const EDGE_FADE_RAMP_PX = 48;
 const LOGO_SAMPLE_STRIDE = 10;
 const MIN_VISIBLE_ALPHA = 20;
 const LIGHT_LUMINANCE_THRESHOLD = 200;
@@ -56,9 +57,14 @@ export function initExperienceTimeline() {
 
     function updateScrollIndicators() {
         const maxScrollLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+        const remainingRight = Math.max(0, maxScrollLeft - scroller.scrollLeft);
         const canScrollLeft = scroller.scrollLeft > EDGE_THRESHOLD_PX;
-        const canScrollRight = scroller.scrollLeft < maxScrollLeft - EDGE_THRESHOLD_PX;
+        const canScrollRight = remainingRight > EDGE_THRESHOLD_PX;
+        const leftStrength = canScrollLeft ? Math.min(1, scroller.scrollLeft / EDGE_FADE_RAMP_PX) : 0;
+        const rightStrength = canScrollRight ? Math.min(1, remainingRight / EDGE_FADE_RAMP_PX) : 0;
 
+        shell.style.setProperty("--edge-fade-left", leftStrength.toFixed(3));
+        shell.style.setProperty("--edge-fade-right", rightStrength.toFixed(3));
         shell.classList.toggle("can-scroll-left", canScrollLeft);
         shell.classList.toggle("can-scroll-right", canScrollRight);
 

@@ -1,5 +1,6 @@
 import { initCardSpecular } from "./card-specular.js";
 import { initExperienceTimeline } from "./experience-timeline.js";
+import { initGallery } from "./gallery.js";
 import { initLiquidGlass } from "./liquid-glass.js";
 import { initMeshBackground } from "./mesh-background.js";
 import { initPublications } from "./publications/index.js";
@@ -16,6 +17,7 @@ initMeshBackground();
 const sectionNav = initSectionNav();
 initExperienceTimeline();
 initPublications({ closeNavMenu: sectionNav.closeMenu });
+initGallery();
 initLiquidGlass();
 initCardSpecular();
 syncFooterYear();

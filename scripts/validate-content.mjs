@@ -5,7 +5,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { EDUCATION_ASSETS, PROFILE_ASSETS, RESERVED_PAPER_SLUGS, SOURCE_MEDIA_DIRECTORIES, collectProductionMedia, getAv1Path, getPaperSlug, getPosterPath, isVideo, loadContent, repositoryRoot } from "./site-content.mjs";
+import { EDUCATION_ASSETS, PROFILE_ASSETS, RESERVED_PAPER_SLUGS, SOURCE_MEDIA_DIRECTORIES, collectProductionMedia, getAv1Path, getGalleryAv1Path, getGalleryPosterPath, getPaperSlug, getPosterPath, isVideo, loadContent, repositoryRoot } from "./site-content.mjs";
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -126,6 +126,31 @@ function validateExperience(experience) {
     });
 }
 
+function validateGallery(gallery) {
+    const mediaPaths = new Set();
+
+    gallery.forEach((item, index) => {
+        const location = `content/gallery.json video ${index + 1}`;
+        requireNonEmptyString(item, "media", location);
+        ["poster", "alt", "title"].forEach((field) => validateOptionalString(item, field, location));
+
+        if (typeof item.media === "string") {
+            if (mediaPaths.has(item.media)) problems.push(`${location}: duplicate media (${item.media})`);
+            mediaPaths.add(item.media);
+
+            if (!isVideo(item.media)) {
+                problems.push(`${location}: gallery items must reference a video file`);
+            } else if (!item.media.startsWith("/media/gallery/web_optimized/")) {
+                problems.push(`${location}: gallery videos must use /media/gallery/web_optimized/`);
+            }
+        }
+
+        validateAsset(item.media, `${location} media`);
+        validateAsset(getGalleryAv1Path(item), `${location} av1`);
+        validateAsset(getGalleryPosterPath(item), `${location} poster`);
+    });
+}
+
 /**
  * Keeps the repository lean: every file under media/ must be served by the site.
  * Masters and other source files belong in the git-ignored source-media folders.
@@ -150,7 +175,7 @@ function validateMediaDirectory(servedAssets) {
     }
 }
 
-const { papers, experience } = await loadContent();
+const { papers, experience, gallery } = await loadContent();
 
 if (Array.isArray(papers)) {
     validatePapers(papers);
@@ -164,16 +189,22 @@ if (Array.isArray(experience)) {
     problems.push("content/experience.json: experience must be an array");
 }
 
+if (Array.isArray(gallery)) {
+    validateGallery(gallery);
+} else {
+    problems.push("content/gallery.json: videos must be an array");
+}
+
 PROFILE_ASSETS.forEach((asset) => validateAsset(asset, "profile asset"));
 EDUCATION_ASSETS.forEach((asset) => validateAsset(asset, "education asset"));
 
-if (Array.isArray(papers) && Array.isArray(experience)) {
-    validateMediaDirectory(collectProductionMedia({ papers, experience }));
+if (Array.isArray(papers) && Array.isArray(experience) && Array.isArray(gallery)) {
+    validateMediaDirectory(collectProductionMedia({ papers, experience, gallery }));
 }
 
 if (problems.length > 0) {
     problems.forEach((problem) => console.error(`- ${problem}`));
     process.exitCode = 1;
 } else {
-    console.log(`Content validation passed: ${papers.length} papers and ${experience.length} experience entries.`);
+    console.log(`Content validation passed: ${papers.length} papers, ${experience.length} experience entries, and ${gallery.length} gallery videos.`);
 }

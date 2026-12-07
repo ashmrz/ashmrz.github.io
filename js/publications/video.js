@@ -27,9 +27,9 @@ export function attachVideoSources(video, h264Src, av1Src) {
 }
 
 /**
- * Lazily loads publication posters and AV1/H.264 video sources as cards near the viewport,
+ * Lazily loads posters and AV1/H.264 video sources as cards near the viewport,
  * crossfading each decoded video smoothly over its WebP poster. On Save-Data or 2G links,
- * keeps lightweight WebP posters on cards and defers video download until lightbox open.
+ * keeps lightweight WebP posters on cards without auto-downloading video streams.
  */
 export function initLazyVideos(container) {
     const lazyVideos = container.querySelectorAll("video.lazy-video");
@@ -75,14 +75,14 @@ export function initLazyVideos(container) {
             if (!isIntersecting) continue;
             const posterUrl = video.dataset.poster;
             video.poster = posterUrl;
-            const mediaBox = video.closest(".publication-media");
+            const mediaBox = video.closest(".publication-media, .gallery-media");
             if (mediaBox) {
                 mediaBox.style.backgroundImage = `url("${posterUrl}")`;
             }
             observer.unobserve(video);
         }
     }, {
-        rootMargin: "500px 0px",
+        rootMargin: "500px 300px",
         threshold: 0.01
     });
 
@@ -104,7 +104,7 @@ export function initLazyVideos(container) {
             observer.unobserve(video);
         }
     }, {
-        rootMargin: "50px 0px",
+        rootMargin: "50px 120px",
         threshold: 0.01
     });
 

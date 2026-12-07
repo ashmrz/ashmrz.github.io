@@ -3,7 +3,7 @@ import path from "node:path";
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { renderIcon } from "./scripts/icons.mjs";
-import { renderExperience, renderPublicationLegend, renderPublications } from "./scripts/render-content.mjs";
+import { renderExperience, renderGallery, renderPublicationLegend, renderPublications } from "./scripts/render-content.mjs";
 import { renderLlmsTxt, renderRobotsTxt, renderSitemapXml, renderStructuredData } from "./scripts/render-seo.mjs";
 import { collectProductionMedia, contentDirectory, loadContent, repositoryRoot } from "./scripts/site-content.mjs";
 
@@ -20,11 +20,12 @@ const SLOT_PATTERN = /<!--@([a-z-]+)(?::([a-z0-9-]+))?((?:\s+[\w-]+)*)\s*-->/g;
 
 async function renderSlots(html) {
     const content = await loadContent();
-    const { papers, experience } = content;
+    const { papers, experience, gallery } = content;
     const slots = {
         publications: () => renderPublications(papers),
         legend: () => renderPublicationLegend(papers),
         experience: () => renderExperience(experience),
+        gallery: () => renderGallery(gallery),
         "structured-data": () => renderStructuredData(content),
         year: () => String(new Date().getFullYear()),
         icon: (name, className) => renderIcon(name, className)

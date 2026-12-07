@@ -2,7 +2,7 @@
  * Build-time HTML rendering for content-driven sections of index.html.
  */
 import { renderIcon } from "./icons.mjs";
-import { getAv1Path, getPaperSlug, getPosterPath, isVideo } from "./site-content.mjs";
+import { getAv1Path, getGalleryAv1Path, getGalleryPosterPath, getPaperSlug, getPosterPath, isVideo, readMp4Dimensions } from "./site-content.mjs";
 
 const HIGHLIGHTED_AUTHOR = "Ashkan Mirzaei";
 const AUTHOR_CANONICAL_ALIASES = new Map([
@@ -148,7 +148,7 @@ function renderMedia(paper) {
         mediaMarkup = `<div class="media-composite">${mediaMarkup}<div class="media-composite-label-grid" aria-hidden="true">${labels}</div></div>`;
     }
 
-    return `<div class="publication-media publication-media--interactive" data-lightbox-trigger>${mediaMarkup}<button type="button" class="media-expand-trigger" aria-label="Expand preview: ${title}"><span class="media-expand-hint" aria-hidden="true">${renderIcon("expand")}</span></button></div>`;
+    return `<div class="publication-media">${mediaMarkup}</div>`;
 }
 
 function renderLinks(paper, slug) {
@@ -321,4 +321,31 @@ function renderExperienceItem(item) {
 /** Renders experience timeline cards in file order (oldest first, newest on the right). */
 export function renderExperience(experience) {
     return experience.map(renderExperienceItem).join("\n");
+}
+
+function renderGalleryItem(item, index) {
+    const source = escapeHtml(item.media);
+    const av1 = getGalleryAv1Path(item);
+    const av1Attr = av1 ? ` data-src-av1="${escapeHtml(av1)}"` : "";
+    const poster = getGalleryPosterPath(item);
+    const posterAttr = poster ? ` data-poster="${escapeHtml(poster)}"` : "";
+    const dimensions = readMp4Dimensions(item.media);
+    const ratio = dimensions ? (dimensions.width / dimensions.height).toFixed(4) : "1.7778";
+    const aspect = dimensions ? `${dimensions.width} / ${dimensions.height}` : "16 / 9";
+    const title = typeof item.title === "string" && item.title.trim() ? item.title.trim() : "";
+    const label = escapeHtml(item.alt || title || `Gallery visualization ${index + 1}`);
+    const caption = title ? `\n        <figcaption class="gallery-caption">${escapeHtml(title)}</figcaption>` : "";
+
+    return `<figure class="gallery-item" style="--gallery-ratio: ${ratio}">
+        <div class="surface-card gallery-card">
+            <div class="gallery-media" style="aspect-ratio: ${aspect}">
+                <video class="video-media lazy-video" data-src="${source}"${av1Attr}${posterAttr} muted playsinline loop preload="none" aria-label="${label}"></video>
+            </div>
+        </div>${caption}
+    </figure>`;
+}
+
+/** Renders gallery visualization videos in file order from content/gallery.json. */
+export function renderGallery(gallery) {
+    return gallery.map(renderGalleryItem).join("\n");
 }

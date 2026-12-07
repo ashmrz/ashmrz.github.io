@@ -1,0 +1,16 @@
+{
+  "videos": [
+    {
+      "title": "RGB Shadow Art",
+      "media": "/media/gallery/web_optimized/rgb_shadow_art.mp4"
+    },
+    {
+      "title": "Interlocking Planar Slices",
+      "media": "/media/gallery/web_optimized/planar_slicing.mp4"
+    },
+    {
+      "title": "Sprite Stacking w/ Anti-Aliasing",
+      "media": "/media/gallery/web_optimized/voxel_cars.mp4"
+    }
+  ]
+}

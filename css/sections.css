@@ -37,7 +37,7 @@
     .profile-name {
         margin: 0 0 var(--space-1);
         font-size: clamp(1.65rem, 1.35rem + 0.9vw, 2.05rem);
-        line-height: 1.12;
+        line-height: 1.4;
         letter-spacing: var(--tracking-display);
     }
 

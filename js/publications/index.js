@@ -1,5 +1,4 @@
 import { mediaQueries } from "../media-queries.js";
-import { initMediaLightbox } from "./lightbox.js";
 import { initPublicationSearch } from "./search.js";
 import { initLazyVideos } from "./video.js";
 
@@ -250,7 +249,7 @@ function initAbstractToggles(container) {
     }
 
     container.addEventListener("click", (event) => {
-        if (event.target.closest("a, video[controls], [data-lightbox-trigger]")) return;
+        if (event.target.closest("a, video[controls]")) return;
         if (window.getSelection()?.toString().trim()) return;
 
         const card = event.target.closest(".publication-card.is-expandable");
@@ -310,14 +309,13 @@ function initPaperDeepLinks(container, { ensureCardVisible, focusPaperCard }) {
     navigateToHashPaper({ instant: true });
 }
 
-/** Wires abstract toggles, paper deep-links, lazy video playback, the media lightbox, and publication search. */
+/** Wires abstract toggles, paper deep-links, lazy video playback, and publication search. */
 export function initPublications({ closeNavMenu }) {
     const container = document.getElementById("publications-container");
-    if (!container) return;
+    if (!container) return null;
 
     const { expandAbstract } = initAbstractToggles(container);
     initLazyVideos(container);
-    initMediaLightbox(container);
     const hasInitialPaperHash = Boolean(resolvePaperCardFromHash(container));
     const searchApi = initPublicationSearch(container, {
         closeNavMenu,
@@ -325,4 +323,5 @@ export function initPublications({ closeNavMenu }) {
         hasInitialPaperHash
     });
     initPaperDeepLinks(container, searchApi);
+    return container;
 }

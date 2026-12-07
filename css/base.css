@@ -21,9 +21,8 @@
     .social-link,
     .timeline-control,
     .timeline-control::before,
-    .media-expand-hint,
-    .lightbox-close,
-    .lightbox-nav,
+    .gallery-control,
+    .gallery-control::before,
     .media-composite-label-cell span {
         corner-shape: round;
     }

@@ -24,54 +24,6 @@
                 display: none;
             }
         }
-
-        /* Edge fades use alpha masks so card shadows blend smoothly into the animated backdrop. */
-        &.can-scroll-left .timeline-container {
-            -webkit-mask-image: linear-gradient(
-                to right,
-                transparent 0,
-                #000 calc(2.75rem + var(--timeline-bleed-inline)),
-                #000 100%
-            );
-            mask-image: linear-gradient(
-                to right,
-                transparent 0,
-                #000 calc(2.75rem + var(--timeline-bleed-inline)),
-                #000 100%
-            );
-        }
-
-        &.can-scroll-right .timeline-container {
-            -webkit-mask-image: linear-gradient(
-                to right,
-                #000 0,
-                #000 calc(100% - 2.75rem - var(--timeline-bleed-inline)),
-                transparent 100%
-            );
-            mask-image: linear-gradient(
-                to right,
-                #000 0,
-                #000 calc(100% - 2.75rem - var(--timeline-bleed-inline)),
-                transparent 100%
-            );
-        }
-
-        &.can-scroll-left.can-scroll-right .timeline-container {
-            -webkit-mask-image: linear-gradient(
-                to right,
-                transparent 0,
-                #000 calc(2.75rem + var(--timeline-bleed-inline)),
-                #000 calc(100% - 2.75rem - var(--timeline-bleed-inline)),
-                transparent 100%
-            );
-            mask-image: linear-gradient(
-                to right,
-                transparent 0,
-                #000 calc(2.75rem + var(--timeline-bleed-inline)),
-                #000 calc(100% - 2.75rem - var(--timeline-bleed-inline)),
-                transparent 100%
-            );
-        }
     }
 
     .timeline-container {
@@ -181,7 +133,6 @@
         gap: var(--space-6);
         width: max-content;
         padding: var(--timeline-bleed-top) var(--timeline-bleed-inline) var(--timeline-bleed-bottom);
-        transform: translateZ(0);
     }
 
     .timeline-item {

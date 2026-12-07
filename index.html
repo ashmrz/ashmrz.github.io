@@ -186,32 +186,29 @@
                     <button type="button" class="project-link" id="publication-search-clear">Clear search</button>
                 </div>
             </section>
+
+            <section id="gallery" class="gallery-section">
+                <div class="section-heading">
+                    <h2 class="section-title">Gallery</h2>
+                    <div class="gallery-controls" id="gallery-controls" hidden>
+                        <button type="button" class="gallery-control" data-scroll="-1" aria-controls="gallery-scroll" aria-label="Scroll gallery left"><!--@icon:chevron-left--></button>
+                        <button type="button" class="gallery-control" data-scroll="1" aria-controls="gallery-scroll" aria-label="Scroll gallery right"><!--@icon:chevron-right--></button>
+                    </div>
+                </div>
+                <p class="gallery-intro">Here's a collection of fun visualizations I've worked on, inspired by classical computer graphics combined with the power of coding agents.</p>
+                <div class="gallery-shell" id="gallery-shell">
+                    <div class="gallery-scroll" id="gallery-scroll" tabindex="0" role="region" aria-label="Gallery visualizations. Scroll horizontally to browse.">
+                        <div class="gallery-feed" id="gallery-feed">
+                            <!--@gallery-->
+                        </div>
+                    </div>
+                </div>
+            </section>
         </main>
 
         <footer class="site-footer">
             <p>© 2024 - <span id="current-year"><!--@year--></span> Ashkan Mirzaei</p>
         </footer>
     </div>
-
-    <dialog id="media-lightbox" class="media-lightbox" closedby="any" aria-labelledby="lightbox-title">
-        <div class="lightbox-surface">
-            <button type="button" id="lightbox-close" class="lightbox-close" aria-label="Close preview"><!--@icon:xmark--></button>
-            <div class="lightbox-viewport">
-                <div class="lightbox-stage" id="lightbox-stage"></div>
-                <button type="button" id="lightbox-prev" class="lightbox-nav lightbox-nav--prev" aria-label="Previous preview" hidden><!--@icon:chevron-left--></button>
-                <button type="button" id="lightbox-next" class="lightbox-nav lightbox-nav--next" aria-label="Next preview" hidden><!--@icon:chevron-right--></button>
-            </div>
-            <div class="lightbox-meta">
-                <div class="lightbox-meta-text">
-                    <div class="lightbox-meta-header">
-                        <div id="lightbox-venue" class="lightbox-venue"></div>
-                        <span id="lightbox-counter" class="lightbox-counter" hidden></span>
-                    </div>
-                    <h3 id="lightbox-title" class="lightbox-title"></h3>
-                </div>
-                <div id="lightbox-links" class="lightbox-links"></div>
-            </div>
-        </div>
-    </dialog>
 </body>
 </html>

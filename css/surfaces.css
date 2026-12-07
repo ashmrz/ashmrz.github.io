@@ -17,6 +17,7 @@
     .nav-list::before,
     .search-field::before,
     .timeline-control::before,
+    .gallery-control::before,
     .info-box::before,
     .surface-card::after {
         content: "";
@@ -45,14 +46,16 @@
         opacity: var(--specular-hover-opacity);
     }
 
-    .timeline-control[aria-disabled="true"]::before {
+    .timeline-control[aria-disabled="true"]::before,
+    .gallery-control[aria-disabled="true"]::before {
         opacity: 0;
     }
 
     @media (hover: hover) {
         .nav-current:hover::before,
         .search-field:hover::before,
-        .timeline-control:not([aria-disabled="true"]):hover::before {
+        .timeline-control:not([aria-disabled="true"]):hover::before,
+        .gallery-control:not([aria-disabled="true"]):hover::before {
             opacity: var(--specular-hover-opacity);
         }
 
@@ -155,12 +158,184 @@
         .surface-card,
         .search-field,
         .timeline-control,
-        .info-box,
-        .lightbox-close,
-        .lightbox-nav,
-        .media-lightbox::backdrop {
+        .gallery-control,
+        .info-box {
             -webkit-backdrop-filter: none;
             backdrop-filter: none;
+        }
+    }
+
+    /*
+     * Shared horizontal scrollport edge masks for Experience and Gallery.
+     * Applied on the static shell wrapper (not the scrolling child) so hardware-decoded
+     * videos, card shadows, and borders composite uniformly from top to bottom.
+     * Sampled densely along S(t)^1.8 (quintic smootherstep) for C2 continuity with zero
+     * Mach banding and even fade-out across dark top/bottom edges and bright midtones.
+     */
+    :is(.timeline-shell, .gallery-shell) {
+        --scroll-edge-fade: 3.25rem;
+        --edge-fade-left: 0;
+        --edge-fade-right: 0;
+        --edge-fade-left-size: calc(var(--scroll-edge-fade) * var(--edge-fade-left));
+        --edge-fade-right-size: calc(var(--scroll-edge-fade) * var(--edge-fade-right));
+
+        &.can-scroll-left {
+            -webkit-mask-image: linear-gradient(
+                to right,
+                rgb(0 0 0 / 0) 0,
+                rgb(0 0 0 / 0.001) calc(var(--edge-fade-left-size) * 0.125),
+                rgb(0 0 0 / 0.004) calc(var(--edge-fade-left-size) * 0.1875),
+                rgb(0 0 0 / 0.017) calc(var(--edge-fade-left-size) * 0.25),
+                rgb(0 0 0 / 0.046) calc(var(--edge-fade-left-size) * 0.3125),
+                rgb(0 0 0 / 0.098) calc(var(--edge-fade-left-size) * 0.375),
+                rgb(0 0 0 / 0.179) calc(var(--edge-fade-left-size) * 0.4375),
+                rgb(0 0 0 / 0.287) calc(var(--edge-fade-left-size) * 0.5),
+                rgb(0 0 0 / 0.418) calc(var(--edge-fade-left-size) * 0.5625),
+                rgb(0 0 0 / 0.56) calc(var(--edge-fade-left-size) * 0.625),
+                rgb(0 0 0 / 0.7) calc(var(--edge-fade-left-size) * 0.6875),
+                rgb(0 0 0 / 0.821) calc(var(--edge-fade-left-size) * 0.75),
+                rgb(0 0 0 / 0.914) calc(var(--edge-fade-left-size) * 0.8125),
+                rgb(0 0 0 / 0.971) calc(var(--edge-fade-left-size) * 0.875),
+                rgb(0 0 0 / 0.996) calc(var(--edge-fade-left-size) * 0.9375),
+                #000 var(--edge-fade-left-size),
+                #000 100%
+            );
+            mask-image: linear-gradient(
+                to right,
+                rgb(0 0 0 / 0) 0,
+                rgb(0 0 0 / 0.001) calc(var(--edge-fade-left-size) * 0.125),
+                rgb(0 0 0 / 0.004) calc(var(--edge-fade-left-size) * 0.1875),
+                rgb(0 0 0 / 0.017) calc(var(--edge-fade-left-size) * 0.25),
+                rgb(0 0 0 / 0.046) calc(var(--edge-fade-left-size) * 0.3125),
+                rgb(0 0 0 / 0.098) calc(var(--edge-fade-left-size) * 0.375),
+                rgb(0 0 0 / 0.179) calc(var(--edge-fade-left-size) * 0.4375),
+                rgb(0 0 0 / 0.287) calc(var(--edge-fade-left-size) * 0.5),
+                rgb(0 0 0 / 0.418) calc(var(--edge-fade-left-size) * 0.5625),
+                rgb(0 0 0 / 0.56) calc(var(--edge-fade-left-size) * 0.625),
+                rgb(0 0 0 / 0.7) calc(var(--edge-fade-left-size) * 0.6875),
+                rgb(0 0 0 / 0.821) calc(var(--edge-fade-left-size) * 0.75),
+                rgb(0 0 0 / 0.914) calc(var(--edge-fade-left-size) * 0.8125),
+                rgb(0 0 0 / 0.971) calc(var(--edge-fade-left-size) * 0.875),
+                rgb(0 0 0 / 0.996) calc(var(--edge-fade-left-size) * 0.9375),
+                #000 var(--edge-fade-left-size),
+                #000 100%
+            );
+        }
+
+        &.can-scroll-right {
+            -webkit-mask-image: linear-gradient(
+                to right,
+                #000 0,
+                #000 calc(100% - var(--edge-fade-right-size)),
+                rgb(0 0 0 / 0.996) calc(100% - var(--edge-fade-right-size) * 0.9375),
+                rgb(0 0 0 / 0.971) calc(100% - var(--edge-fade-right-size) * 0.875),
+                rgb(0 0 0 / 0.914) calc(100% - var(--edge-fade-right-size) * 0.8125),
+                rgb(0 0 0 / 0.821) calc(100% - var(--edge-fade-right-size) * 0.75),
+                rgb(0 0 0 / 0.7) calc(100% - var(--edge-fade-right-size) * 0.6875),
+                rgb(0 0 0 / 0.56) calc(100% - var(--edge-fade-right-size) * 0.625),
+                rgb(0 0 0 / 0.418) calc(100% - var(--edge-fade-right-size) * 0.5625),
+                rgb(0 0 0 / 0.287) calc(100% - var(--edge-fade-right-size) * 0.5),
+                rgb(0 0 0 / 0.179) calc(100% - var(--edge-fade-right-size) * 0.4375),
+                rgb(0 0 0 / 0.098) calc(100% - var(--edge-fade-right-size) * 0.375),
+                rgb(0 0 0 / 0.046) calc(100% - var(--edge-fade-right-size) * 0.3125),
+                rgb(0 0 0 / 0.017) calc(100% - var(--edge-fade-right-size) * 0.25),
+                rgb(0 0 0 / 0.004) calc(100% - var(--edge-fade-right-size) * 0.1875),
+                rgb(0 0 0 / 0.001) calc(100% - var(--edge-fade-right-size) * 0.125),
+                rgb(0 0 0 / 0) 100%
+            );
+            mask-image: linear-gradient(
+                to right,
+                #000 0,
+                #000 calc(100% - var(--edge-fade-right-size)),
+                rgb(0 0 0 / 0.996) calc(100% - var(--edge-fade-right-size) * 0.9375),
+                rgb(0 0 0 / 0.971) calc(100% - var(--edge-fade-right-size) * 0.875),
+                rgb(0 0 0 / 0.914) calc(100% - var(--edge-fade-right-size) * 0.8125),
+                rgb(0 0 0 / 0.821) calc(100% - var(--edge-fade-right-size) * 0.75),
+                rgb(0 0 0 / 0.7) calc(100% - var(--edge-fade-right-size) * 0.6875),
+                rgb(0 0 0 / 0.56) calc(100% - var(--edge-fade-right-size) * 0.625),
+                rgb(0 0 0 / 0.418) calc(100% - var(--edge-fade-right-size) * 0.5625),
+                rgb(0 0 0 / 0.287) calc(100% - var(--edge-fade-right-size) * 0.5),
+                rgb(0 0 0 / 0.179) calc(100% - var(--edge-fade-right-size) * 0.4375),
+                rgb(0 0 0 / 0.098) calc(100% - var(--edge-fade-right-size) * 0.375),
+                rgb(0 0 0 / 0.046) calc(100% - var(--edge-fade-right-size) * 0.3125),
+                rgb(0 0 0 / 0.017) calc(100% - var(--edge-fade-right-size) * 0.25),
+                rgb(0 0 0 / 0.004) calc(100% - var(--edge-fade-right-size) * 0.1875),
+                rgb(0 0 0 / 0.001) calc(100% - var(--edge-fade-right-size) * 0.125),
+                rgb(0 0 0 / 0) 100%
+            );
+        }
+
+        &.can-scroll-left.can-scroll-right {
+            -webkit-mask-image: linear-gradient(
+                to right,
+                rgb(0 0 0 / 0) 0,
+                rgb(0 0 0 / 0.001) calc(var(--edge-fade-left-size) * 0.125),
+                rgb(0 0 0 / 0.004) calc(var(--edge-fade-left-size) * 0.1875),
+                rgb(0 0 0 / 0.017) calc(var(--edge-fade-left-size) * 0.25),
+                rgb(0 0 0 / 0.046) calc(var(--edge-fade-left-size) * 0.3125),
+                rgb(0 0 0 / 0.098) calc(var(--edge-fade-left-size) * 0.375),
+                rgb(0 0 0 / 0.179) calc(var(--edge-fade-left-size) * 0.4375),
+                rgb(0 0 0 / 0.287) calc(var(--edge-fade-left-size) * 0.5),
+                rgb(0 0 0 / 0.418) calc(var(--edge-fade-left-size) * 0.5625),
+                rgb(0 0 0 / 0.56) calc(var(--edge-fade-left-size) * 0.625),
+                rgb(0 0 0 / 0.7) calc(var(--edge-fade-left-size) * 0.6875),
+                rgb(0 0 0 / 0.821) calc(var(--edge-fade-left-size) * 0.75),
+                rgb(0 0 0 / 0.914) calc(var(--edge-fade-left-size) * 0.8125),
+                rgb(0 0 0 / 0.971) calc(var(--edge-fade-left-size) * 0.875),
+                rgb(0 0 0 / 0.996) calc(var(--edge-fade-left-size) * 0.9375),
+                #000 var(--edge-fade-left-size),
+                #000 calc(100% - var(--edge-fade-right-size)),
+                rgb(0 0 0 / 0.996) calc(100% - var(--edge-fade-right-size) * 0.9375),
+                rgb(0 0 0 / 0.971) calc(100% - var(--edge-fade-right-size) * 0.875),
+                rgb(0 0 0 / 0.914) calc(100% - var(--edge-fade-right-size) * 0.8125),
+                rgb(0 0 0 / 0.821) calc(100% - var(--edge-fade-right-size) * 0.75),
+                rgb(0 0 0 / 0.7) calc(100% - var(--edge-fade-right-size) * 0.6875),
+                rgb(0 0 0 / 0.56) calc(100% - var(--edge-fade-right-size) * 0.625),
+                rgb(0 0 0 / 0.418) calc(100% - var(--edge-fade-right-size) * 0.5625),
+                rgb(0 0 0 / 0.287) calc(100% - var(--edge-fade-right-size) * 0.5),
+                rgb(0 0 0 / 0.179) calc(100% - var(--edge-fade-right-size) * 0.4375),
+                rgb(0 0 0 / 0.098) calc(100% - var(--edge-fade-right-size) * 0.375),
+                rgb(0 0 0 / 0.046) calc(100% - var(--edge-fade-right-size) * 0.3125),
+                rgb(0 0 0 / 0.017) calc(100% - var(--edge-fade-right-size) * 0.25),
+                rgb(0 0 0 / 0.004) calc(100% - var(--edge-fade-right-size) * 0.1875),
+                rgb(0 0 0 / 0.001) calc(100% - var(--edge-fade-right-size) * 0.125),
+                rgb(0 0 0 / 0) 100%
+            );
+            mask-image: linear-gradient(
+                to right,
+                rgb(0 0 0 / 0) 0,
+                rgb(0 0 0 / 0.001) calc(var(--edge-fade-left-size) * 0.125),
+                rgb(0 0 0 / 0.004) calc(var(--edge-fade-left-size) * 0.1875),
+                rgb(0 0 0 / 0.017) calc(var(--edge-fade-left-size) * 0.25),
+                rgb(0 0 0 / 0.046) calc(var(--edge-fade-left-size) * 0.3125),
+                rgb(0 0 0 / 0.098) calc(var(--edge-fade-left-size) * 0.375),
+                rgb(0 0 0 / 0.179) calc(var(--edge-fade-left-size) * 0.4375),
+                rgb(0 0 0 / 0.287) calc(var(--edge-fade-left-size) * 0.5),
+                rgb(0 0 0 / 0.418) calc(var(--edge-fade-left-size) * 0.5625),
+                rgb(0 0 0 / 0.56) calc(var(--edge-fade-left-size) * 0.625),
+                rgb(0 0 0 / 0.7) calc(var(--edge-fade-left-size) * 0.6875),
+                rgb(0 0 0 / 0.821) calc(var(--edge-fade-left-size) * 0.75),
+                rgb(0 0 0 / 0.914) calc(var(--edge-fade-left-size) * 0.8125),
+                rgb(0 0 0 / 0.971) calc(var(--edge-fade-left-size) * 0.875),
+                rgb(0 0 0 / 0.996) calc(var(--edge-fade-left-size) * 0.9375),
+                #000 var(--edge-fade-left-size),
+                #000 calc(100% - var(--edge-fade-right-size)),
+                rgb(0 0 0 / 0.996) calc(100% - var(--edge-fade-right-size) * 0.9375),
+                rgb(0 0 0 / 0.971) calc(100% - var(--edge-fade-right-size) * 0.875),
+                rgb(0 0 0 / 0.914) calc(100% - var(--edge-fade-right-size) * 0.8125),
+                rgb(0 0 0 / 0.821) calc(100% - var(--edge-fade-right-size) * 0.75),
+                rgb(0 0 0 / 0.7) calc(100% - var(--edge-fade-right-size) * 0.6875),
+                rgb(0 0 0 / 0.56) calc(100% - var(--edge-fade-right-size) * 0.625),
+                rgb(0 0 0 / 0.418) calc(100% - var(--edge-fade-right-size) * 0.5625),
+                rgb(0 0 0 / 0.287) calc(100% - var(--edge-fade-right-size) * 0.5),
+                rgb(0 0 0 / 0.179) calc(100% - var(--edge-fade-right-size) * 0.4375),
+                rgb(0 0 0 / 0.098) calc(100% - var(--edge-fade-right-size) * 0.375),
+                rgb(0 0 0 / 0.046) calc(100% - var(--edge-fade-right-size) * 0.3125),
+                rgb(0 0 0 / 0.017) calc(100% - var(--edge-fade-right-size) * 0.25),
+                rgb(0 0 0 / 0.004) calc(100% - var(--edge-fade-right-size) * 0.1875),
+                rgb(0 0 0 / 0.001) calc(100% - var(--edge-fade-right-size) * 0.125),
+                rgb(0 0 0 / 0) 100%
+            );
         }
     }
 }

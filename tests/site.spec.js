@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const papersData = JSON.parse(await readFile(path.join(repositoryRoot, "content/papers.json"), "utf8")).papers;
 const experienceData = JSON.parse(await readFile(path.join(repositoryRoot, "content/experience.json"), "utf8")).experience;
+const galleryData = JSON.parse(await readFile(path.join(repositoryRoot, "content/gallery.json"), "utf8")).videos;
 
 test.describe("Website smoke, layout, and interaction checks", () => {
     test("renders all content with zero errors and no horizontal overflow", async ({ page }) => {
@@ -29,6 +30,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
 
         await expect(page.locator(".publication-card")).toHaveCount(papersData.length);
         await expect(page.locator(".timeline-item")).toHaveCount(experienceData.length);
+        await expect(page.locator(".gallery-item")).toHaveCount(galleryData.length);
         await expect(page.locator(".profile-company")).toHaveText("NVIDIA");
 
         const expectedHonors = papersData.filter((paper) => /\([^()]+\)\s*$/.test(paper.venue)).length;
@@ -80,7 +82,8 @@ test.describe("Website smoke, layout, and interaction checks", () => {
             "Home",
             "Experience",
             "Education",
-            "Publications"
+            "Publications",
+            "Gallery"
         ]);
 
         await navList.getByRole("button", { name: "Publications" }).click();
@@ -300,13 +303,11 @@ test.describe("Website smoke, layout, and interaction checks", () => {
 
         const backdropFilters = await egoplayCard.evaluate((card) => ({
             card: getComputedStyle(card).backdropFilter,
-            label: getComputedStyle(card.querySelector(".media-composite-label-cell span")).backdropFilter,
-            hint: getComputedStyle(card.querySelector(".media-expand-hint")).backdropFilter
+            label: getComputedStyle(card.querySelector(".media-composite-label-cell span")).backdropFilter
         }));
         expect(backdropFilters).toEqual({
             card: "none",
-            label: "none",
-            hint: "none"
+            label: "none"
         });
 
         await toggle.click();
@@ -463,90 +464,6 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         expect(sources[0].type).toContain("av01");
         expect(sources[1].src).toMatch(/^\/media\/paper_videos\/web_optimized\/.+\.mp4$/);
         expect(sources[1].type).toBe("video/mp4");
-    });
-
-    test("media lightbox opens for 2x2 video and static figure, and dismisses via Escape or close button", async ({ page }) => {
-        await page.goto("/");
-
-        const labeledTrigger = page.locator("[data-lightbox-trigger]:has(.media-composite-label-grid)").first();
-        await labeledTrigger.scrollIntoViewIfNeeded();
-        const parentCard = labeledTrigger.locator("xpath=ancestor::article[contains(@class, 'publication-card')]");
-
-        await labeledTrigger.click();
-
-        const dialog = page.locator("#media-lightbox");
-        await expect(dialog).toHaveAttribute("open", "");
-        await expect(parentCard).not.toHaveClass(/is-expanded/);
-        await expect(dialog.locator("video.lightbox-video")).toHaveAttribute("controls", "");
-        await expect(dialog.locator(".media-composite-label-cell")).toHaveCount(4);
-        await expect(dialog.locator("#lightbox-title")).not.toBeEmpty();
-
-        const modalSources = await dialog.locator("video.lightbox-video source").count();
-        expect(modalSources).toBeGreaterThanOrEqual(2);
-
-        // Next/previous navigation steps cleanly through visible previews via buttons and arrow keys.
-        const initialTitle = await dialog.locator("#lightbox-title").textContent();
-        await expect(dialog.locator("#lightbox-next")).toBeVisible();
-        await dialog.locator("#lightbox-next").click();
-        await expect(dialog.locator("#lightbox-title")).not.toHaveText(initialTitle);
-        await page.keyboard.press("ArrowLeft");
-        await expect(dialog.locator("#lightbox-title")).toHaveText(initialTitle);
-
-        await page.keyboard.press("Escape");
-        await expect(dialog).not.toHaveAttribute("open", "");
-        await expect(dialog.locator("#lightbox-stage > *")).toHaveCount(0);
-
-        const imageTrigger = page.locator("[data-lightbox-trigger]:has(img.image-media)").first();
-        await imageTrigger.scrollIntoViewIfNeeded();
-        await imageTrigger.click();
-
-        await expect(dialog).toHaveAttribute("open", "");
-        await expect(dialog.locator("img.lightbox-image")).toBeVisible();
-
-        await dialog.locator("#lightbox-close").click();
-        await expect(dialog).not.toHaveAttribute("open", "");
-    });
-
-    test("media lightbox falls back cleanly when View Transitions stall", async ({ page }) => {
-        const pageErrors = [];
-        page.on("pageerror", (error) => pageErrors.push(error.message));
-
-        await page.addInitScript(() => {
-            document.startViewTransition = () => {
-                let rejectReady;
-                let resolveFinished;
-                const ready = new Promise((_, reject) => {
-                    rejectReady = reject;
-                });
-                const finished = new Promise((resolve) => {
-                    resolveFinished = resolve;
-                });
-                return {
-                    ready,
-                    updateCallbackDone: finished,
-                    finished,
-                    skipTransition() {
-                        rejectReady(new DOMException("Skipped", "AbortError"));
-                        resolveFinished();
-                    }
-                };
-            };
-        });
-
-        await page.goto("/");
-
-        const trigger = page.locator("[data-lightbox-trigger]:has(img.image-media)").first();
-        await trigger.scrollIntoViewIfNeeded();
-        await trigger.click();
-
-        const dialog = page.locator("#media-lightbox");
-        await expect(dialog).toHaveAttribute("open", "");
-        await expect(dialog).not.toHaveClass(/is-view-transitioning/);
-        await expect(page.locator("#lightbox-stage")).toHaveJSProperty("style.viewTransitionName", "");
-
-        await page.keyboard.press("Escape");
-        await expect(dialog).not.toHaveAttribute("open", "");
-        expect(pageErrors).toEqual([]);
     });
 
     test("mobile search pill expands smoothly on focus and blurs when keyboard closes or Enter is pressed", async ({ page, viewport }) => {
@@ -802,17 +719,16 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         expect(await educationCard.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
         expect(await educationCard.locator(".education-logo-container").evaluate((el) => getComputedStyle(el).transform)).toBe("none");
 
-        // Expandable publication card lifts gently on hover without zooming media until media itself is hovered.
+        // Expandable publication card lifts gently on hover without zooming media.
         const expandableCard = page.locator(".publication-card.is-expandable").first();
         await expandableCard.scrollIntoViewIfNeeded();
         await expandableCard.locator(".publication-title").hover();
         await expect.poll(() => expandableCard.evaluate((el) => getComputedStyle(el).transform)).not.toBe("none");
         expect(await expandableCard.locator(".video-media, .image-media").first().evaluate((el) => getComputedStyle(el).transform)).toBe("none");
 
-        const mediaBox = expandableCard.locator(".publication-media--interactive");
+        const mediaBox = expandableCard.locator(".publication-media");
         await mediaBox.hover();
-        await expect.poll(() => expandableCard.locator(".media-expand-hint").evaluate((el) => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0.9);
-        await expect.poll(() => expandableCard.locator(".video-media, .image-media").first().evaluate((el) => getComputedStyle(el).transform)).not.toBe("none");
+        expect(await expandableCard.locator(".video-media, .image-media").first().evaluate((el) => getComputedStyle(el).transform)).toBe("none");
 
         // Non-expandable publication card (no abstract) does not lift as a clickable card on body hover.
         const staticPublication = page.locator(".publication-card:not(.is-expandable)").first();
@@ -1056,7 +972,44 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         await expect(page.locator("#publications-container > article:not([hidden])")).toHaveCount(2);
     });
 
-    test("passes automated WCAG 2.1/2.2 AA accessibility checks across page, nav popover, search suggestions, and lightbox", async ({ page }) => {
+    test("gallery displays muted looping videos in a horizontally scrollable strip without fullscreen lightbox", async ({ page }) => {
+        await page.goto("/");
+
+        const section = page.locator("#gallery");
+        await section.scrollIntoViewIfNeeded();
+        await expect(page.locator(".gallery-item")).toHaveCount(galleryData.length);
+        await expect(page.locator("#media-lightbox")).toHaveCount(0);
+        await expect(page.locator("[data-lightbox-trigger]")).toHaveCount(0);
+
+        const firstVideo = page.locator("#gallery-feed video").first();
+        await expect(firstVideo).not.toHaveClass(/lazy-video/);
+        const videoProps = await firstVideo.evaluate((el) => ({
+            muted: el.muted,
+            loop: el.loop,
+            playsInline: el.playsInline,
+            sources: Array.from(el.querySelectorAll("source")).map((source) => ({
+                src: source.getAttribute("src"),
+                type: source.getAttribute("type")
+            }))
+        }));
+        expect(videoProps.muted).toBe(true);
+        expect(videoProps.loop).toBe(true);
+        expect(videoProps.playsInline).toBe(true);
+        expect(videoProps.sources[0].src).toMatch(/^\/media\/gallery\/av1\/.+\.mp4$/);
+        expect(videoProps.sources[1].src).toMatch(/^\/media\/gallery\/web_optimized\/.+\.mp4$/);
+
+        const scroller = page.locator("#gallery-scroll");
+        const overflow = await scroller.evaluate((el) => el.scrollWidth - el.clientWidth);
+        if (overflow > 4) {
+            const nextButton = page.locator('#gallery-controls button[data-scroll="1"]');
+            await expect(nextButton).toBeVisible();
+            await nextButton.click();
+            await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+            await expect(page.locator("#gallery-shell")).toHaveClass(/can-scroll-left/);
+        }
+    });
+
+    test("passes automated WCAG 2.1/2.2 AA accessibility checks across page, nav popover, and search suggestions", async ({ page }) => {
         await page.goto("/");
         await page.waitForLoadState("networkidle");
 
@@ -1084,15 +1037,5 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         expect(searchAudit.violations).toEqual([]);
         await page.locator("#publication-search-clear-inline").click();
         await searchInput.blur();
-
-        const imageTrigger = page.locator("[data-lightbox-trigger]:has(img.image-media)").first();
-        await imageTrigger.scrollIntoViewIfNeeded();
-        await imageTrigger.click();
-        await expect(page.locator("#media-lightbox")).toHaveAttribute("open", "");
-        const lightboxAudit = await new AxeBuilder({ page })
-            .include("#media-lightbox")
-            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-            .analyze();
-        expect(lightboxAudit.violations).toEqual([]);
     });
 });
