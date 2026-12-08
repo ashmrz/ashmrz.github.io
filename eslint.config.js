@@ -14,6 +14,7 @@ const sharedRules = {
 export default [
     {
         ignores: [
+            "cv/**",
             "dist/**",
             "node_modules/**",
             "playwright-report/**",

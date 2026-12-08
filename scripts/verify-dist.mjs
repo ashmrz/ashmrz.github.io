@@ -56,7 +56,7 @@ for (const file of [
     requireFile(file);
 }
 
-for (const relativePath of ["content", ...SOURCE_MEDIA_DIRECTORIES]) {
+for (const relativePath of ["content", "cv", ...SOURCE_MEDIA_DIRECTORIES]) {
     if (fs.existsSync(path.join(distRoot, relativePath))) {
         problems.push(`Source-only files leaked into production: ${relativePath}`);
     }

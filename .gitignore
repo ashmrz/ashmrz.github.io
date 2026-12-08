@@ -16,3 +16,15 @@ test-results/
 /media/paper_videos/original_quality/
 /media/paper_videos/reduced_quality/
 /source-media/
+
+# LaTeX CV build output and temporary files
+/cv/build/
+/cv/*.pdf
+/cv/*.aux
+/cv/*.fdb_latexmk
+/cv/*.fls
+/cv/*.log
+/cv/*.out
+/cv/*.synctex.gz
+/cv/*.xdv
+/cv/*.toc
