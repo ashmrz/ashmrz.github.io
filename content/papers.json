@@ -72,6 +72,16 @@
       "media": "/media/paper_videos/web_optimized/teaser5.mp4"
     },
     {
+      "slug": "deltav2",
+      "title": "Efficient and Scalable Dense 3D Tracking",
+      "authors": "Tuan Duc Ngo, Ashkan Mirzaei, Guocheng Qian, Peiye Zhuang, Chuang Gan, Evangelos Kalogerakis, Sergey Tulyakov, Hsin-Ying Lee, Peter Wonka, Chaoyang Wang",
+      "venue": "IEEE TPAMI 2026",
+      "url": "https://snap-research.github.io/DELTAv2/",
+      "paper": "https://arxiv.org/abs/2508.01170",
+      "media": "/media/paper_videos/web_optimized/deltav2_cropped.mp4",
+      "abstract": "Estimating dense 3D motion from monocular videos is a fundamental yet challenging task in computer vision. While recent point-tracking methods have made progress, they are often limited to sparse trajectories or suffer from prohibitive computational costs when scaled to dense settings. In this paper, we present a unified framework for Dense Efficient Long-range 3D Tracking (DELTA) and its accelerated successor, DELTAv2. Our foundational architecture utilizes a joint global-local attention mechanism and a log-depth representation. This design significantly improves 3D accuracy and scale-invariance by predicting depth change ratios rather than absolute differences. To bridge the gap toward real-time deployment, we introduce a progressive coarse-to-fine tracking algorithm that reduces iterative computation by subsampling a sparse set of trajectories in early iterations and progressively densifying them. This is supported by a novel learnable interpolation module that leverages spatial and feature similarity to recover untracked motions, and an optimized 4D correlation block that improves GPU kernel efficiency. Extensive evaluations on the CVO, Kubric3D, and TAP-Vid3D benchmarks demonstrate that our unified framework achieves state-of-the-art accuracy with a 5x speedup over the foundational model and up to a 100x speedup over previous dense 3D baselines."
+    },
+    {
       "title": "OmniView: An All-Seeing Diffusion Model for 3D and 4D View Synthesis",
       "authors": "Xiang Fan, Sharath Girish, Vivek Ramanujan, Chaoyang Wang, Ashkan Mirzaei, Petr Sushko, Aliaksandr Siarohin, Sergey Tulyakov, Ranjay Krishna",
       "venue": "2025",
@@ -88,15 +98,6 @@
       "paper": "https://arxiv.org/abs/2510.23605",
       "abstract": "Current 3D/4D generation methods are usually optimized for photorealism, efficiency, and aesthetics. However, they often fail to preserve the semantic identity of the subject across different viewpoints. Adapting generation methods with one or few images of a specific subject (also known as Personalization or Subject-driven generation) allows generating visual content that align with the identity of the subject. However, personalized 3D/4D generation is still largely underexplored. In this work, we introduce TIRE (Track, Inpaint, REsplat), a novel method for subject-driven 3D/4D generation. It takes an initial 3D asset produced by an existing 3D generative model as input and uses video tracking to identify the regions that need to be modified. Then, we adopt a subject-driven 2D inpainting model for progressively infilling the identified regions. Finally, we resplat the modified 2D multi-view observations back to 3D while still maintaining consistency. Extensive experiments demonstrate that our approach significantly improves identity preservation in 3D/4D generation compared to state-of-the-art methods.",
       "media": "/media/paper_videos/web_optimized/TIRE.mp4"
-    },
-    {
-      "title": "DELTAv2: Accelerating Dense 3D Tracking",
-      "authors": "Tuan Duc Ngo, Ashkan Mirzaei, Guocheng Qian, Hanwen Liang, Chuang Gan, Evangelos Kalogerakis, Peter Wonka, Chaoyang Wang",
-      "venue": "2025",
-      "url": "https://snap-research.github.io/DELTAv2/",
-      "paper": "https://arxiv.org/abs/2508.01170",
-      "media": "/media/paper_videos/web_optimized/deltav2_cropped.mp4",
-      "abstract": "We propose a novel algorithm for accelerating dense long-term 3D point tracking in videos. Through analysis of existing state-of-the-art methods, we identify two major computational bottlenecks. First, transformer-based iterative tracking becomes expensive when handling a large number of trajectories. To address this, we introduce a coarse-to-fine strategy that begins tracking with a small subset of points and progressively expands the set of tracked trajectories. The newly added trajectories are initialized using a learnable interpolation module, which is trained end-to-end alongside the tracking network. Second, we propose an optimization that significantly reduces the cost of correlation feature computation, another key bottleneck in prior methods. Together, these improvements lead to a 5-100x speedup over existing approaches while maintaining state-of-the-art tracking accuracy."
     },
     {
       "title": "4Real-Video-V2: Fused View-Time Attention and Feedforward Reconstruction for 4D Scene Generation",

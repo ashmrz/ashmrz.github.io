@@ -225,8 +225,8 @@ export function renderLlmsTxt({ papers, experience }) {
         const links = [];
         if (paper.url) links.push(`[Project](${paper.url})`);
         if (paper.paper && paper.paper !== paper.url) links.push(`[Paper](${paper.paper})`);
-        const linkSuffix = links.length > 0 ? ` — ${links.join(" · ")}` : "";
-        lines.push(`- **${paper.title}** (${paper.venue}) — ${paper.authors}${linkSuffix}`);
+        const linkSuffix = links.length > 0 ? ` (${links.join(" · ")})` : "";
+        lines.push(`- **${paper.title}** (${paper.venue}), ${paper.authors}${linkSuffix}`);
     }
 
     lines.push("");
