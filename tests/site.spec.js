@@ -392,13 +392,20 @@ test.describe("Website smoke, layout, and interaction checks", () => {
             await card.locator(".abstract-toggle").click();
         }
 
+        async function scrollCardIntoView(card) {
+            await card.evaluate((el) => {
+                const docTop = window.scrollY + el.getBoundingClientRect().top;
+                window.scrollTo({ top: Math.max(0, docTop - 200), behavior: "instant" });
+            });
+        }
+
         // 1. Open first card, then open second card right below it: first collapses smoothly while second stays visually pinned.
-        await firstCard.scrollIntoViewIfNeeded();
+        await scrollCardIntoView(firstCard);
         await firstCard.locator(".abstract-toggle").click();
         await expect(firstCard).toHaveClass(/is-expanded/);
         await expect.poll(() => firstCard.locator(".abstract-content").evaluate((el) => el.getAnimations().length)).toBe(0);
 
-        await secondCard.locator(".abstract-toggle").scrollIntoViewIfNeeded();
+        await scrollCardIntoView(secondCard);
         await clickToggleAndMeasureDrift(secondCard);
         await expect(secondCard).toHaveClass(/is-expanded/);
         await expect(firstCard).not.toHaveClass(/is-expanded/);
@@ -415,7 +422,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         expect(secondMetrics.maxDrift).toBeLessThanOrEqual(1.5);
 
         // 2. Scroll far down so the open second card is off-screen above, then open the PhD thesis abstract: zero jump.
-        await thesisCard.locator(".abstract-toggle").scrollIntoViewIfNeeded();
+        await scrollCardIntoView(thesisCard);
         const secondBottom = await secondCard.evaluate((el) => el.getBoundingClientRect().bottom);
         expect(secondBottom).toBeLessThanOrEqual(0);
 
@@ -434,7 +441,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         expect(thesisMetrics.maxDrift).toBeLessThanOrEqual(1.5);
 
         // 3. Opening a card above an open card collapses the lower card without moving the upper card.
-        await firstCard.locator(".abstract-toggle").scrollIntoViewIfNeeded();
+        await scrollCardIntoView(firstCard);
         await clickToggleAndMeasureDrift(firstCard);
         await expect(firstCard).toHaveClass(/is-expanded/);
         await expect(thesisCard).not.toHaveClass(/is-expanded/);
@@ -446,25 +453,48 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         }));
         expect(firstMetrics.finalDrift).toBeLessThanOrEqual(1.5);
         expect(firstMetrics.maxDrift).toBeLessThanOrEqual(1.5);
+    });
 
-        // 4. Expanding the last publication while the Gallery section is in view expands strictly downward (never anchored upward).
-        const lastCard = cards.last();
-        await firstCard.locator(".abstract-toggle").click();
-        await expect(firstCard).not.toHaveClass(/is-expanded/);
-        await expect.poll(() => firstCard.locator(".abstract-content").evaluate((el) => el.getAnimations().length)).toBe(0);
+    test("expanding the last publication above gallery expands strictly downward without scroll anchoring", async ({ page }) => {
+        await page.goto("/");
 
+        const lastCard = page.locator(".publication-card.is-expandable").last();
         await lastCard.evaluate((el) => {
             const docTop = window.scrollY + el.getBoundingClientRect().top;
             window.scrollTo({ top: Math.max(0, docTop - 220), behavior: "instant" });
         });
+
         const galleryTop = await page.locator("#gallery").evaluate((el) => el.getBoundingClientRect().top);
         const viewportHeight = await page.evaluate(() => window.innerHeight);
         expect(galleryTop).toBeLessThan(viewportHeight);
 
         const bottomBefore = await lastCard.evaluate((el) => el.getBoundingClientRect().bottom);
-        await clickToggleAndMeasureDrift(lastCard);
+        await lastCard.evaluate((el) => {
+            function getLayoutViewportTop(node) {
+                const transform = getComputedStyle(node).transform;
+                const translateY = transform && transform !== "none" ? new DOMMatrix(transform).m42 : 0;
+                return node.getBoundingClientRect().top - translateY;
+            }
+            window.__abstractClickTop = null;
+            window.__abstractMaxDrift = 0;
+            window.__getAbstractLayoutTop = getLayoutViewportTop;
+            el.addEventListener("click", () => {
+                const clickTop = getLayoutViewportTop(el);
+                window.__abstractClickTop = clickTop;
+                const start = performance.now();
+                function sample() {
+                    const drift = Math.abs(getLayoutViewportTop(el) - clickTop);
+                    if (drift > window.__abstractMaxDrift) window.__abstractMaxDrift = drift;
+                    if (performance.now() - start < 380) requestAnimationFrame(sample);
+                }
+                requestAnimationFrame(sample);
+            }, { capture: true, once: true });
+        });
+
+        await lastCard.locator(".abstract-toggle").click();
         await expect(lastCard).toHaveClass(/is-expanded/);
         await expect.poll(() => lastCard.locator(".abstract-content").evaluate((el) => el.getAnimations().length)).toBe(0);
+
         const lastMetrics = await lastCard.evaluate((el) => ({
             finalDrift: Math.abs(window.__getAbstractLayoutTop(el) - window.__abstractClickTop),
             maxDrift: window.__abstractMaxDrift,
