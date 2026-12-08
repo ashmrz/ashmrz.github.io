@@ -1,6 +1,10 @@
 @layer components {
+    .gallery-section .section-heading {
+        margin-bottom: var(--space-2);
+    }
+
     .gallery-intro {
-        margin: calc(-1 * var(--space-3)) 0 var(--space-5);
+        margin: 0 0 var(--space-heading-content);
         color: var(--text-secondary);
         font-size: var(--type-body-sm);
         line-height: var(--leading-normal);
@@ -74,16 +78,18 @@
         }
     }
 
+    /*
+     * Column-aligned horizontal media strip: fits videos proportionally edge-to-edge
+     * within the page content grid when space allows, and scrolls cleanly inside the
+     * column on narrow screens or with larger collections—never fading dark video edges.
+     */
     .gallery-shell {
-        --gallery-bleed-top: 16px;
-        --gallery-bleed-bottom: 32px;
-        --gallery-bleed-inline: 18px;
-        --gallery-item-height: clamp(300px, 44vh, 410px);
+        --gallery-bleed-top: 8px;
+        --gallery-bleed-bottom: 16px;
+        --gallery-min-height: 240px;
+        --gallery-max-height: 410px;
         position: relative;
-        margin:
-            calc(-1 * var(--gallery-bleed-top))
-            calc(-1 * var(--gallery-bleed-inline))
-            calc(-1 * var(--gallery-bleed-bottom));
+        margin-block: calc(-1 * var(--gallery-bleed-top)) calc(-1 * var(--gallery-bleed-bottom));
 
         &.has-controls .gallery-scroll {
             scrollbar-width: none;
@@ -131,14 +137,14 @@
     .gallery-feed {
         display: flex;
         align-items: flex-start;
-        gap: var(--space-5);
-        width: max-content;
-        padding: var(--gallery-bleed-top) var(--gallery-bleed-inline) var(--gallery-bleed-bottom);
+        gap: var(--space-card-gap);
+        width: 100%;
+        padding-block: var(--gallery-bleed-top) var(--gallery-bleed-bottom);
     }
 
     .gallery-item {
-        flex: none;
-        width: calc(var(--gallery-item-height) * var(--gallery-ratio, 1.7778));
+        flex: var(--gallery-ratio, 1.7778) 0 calc(var(--gallery-min-height) * var(--gallery-ratio, 1.7778));
+        max-width: calc(var(--gallery-max-height) * var(--gallery-ratio, 1.7778));
         margin: 0;
         display: flex;
         flex-direction: column;
@@ -189,12 +195,7 @@
 
     @media (width <= 768px) {
         .gallery-shell {
-            --gallery-bleed-inline: 14px;
-            --gallery-item-height: clamp(200px, 30dvh, 240px);
-        }
-
-        .gallery-feed {
-            gap: var(--space-4);
+            --gallery-min-height: clamp(200px, 30dvh, 240px);
         }
     }
 }

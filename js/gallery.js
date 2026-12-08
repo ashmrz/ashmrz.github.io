@@ -2,11 +2,10 @@ import { mediaQueries } from "./media-queries.js";
 import { initLazyVideos } from "./publications/video.js";
 
 const EDGE_THRESHOLD_PX = 2;
-const EDGE_FADE_RAMP_PX = 48;
 
 /**
- * Wires horizontal scroll edge fades, prev/next controls, and lazy muted autoplay
- * video loading for the Gallery section.
+ * Wires horizontal scroll prev/next controls and lazy muted autoplay video
+ * loading for the Gallery section.
  */
 export function initGallery() {
     const shell = document.getElementById("gallery-shell");
@@ -26,11 +25,7 @@ export function initGallery() {
         const remainingRight = Math.max(0, maxScrollLeft - scroller.scrollLeft);
         const canScrollLeft = scroller.scrollLeft > EDGE_THRESHOLD_PX;
         const canScrollRight = remainingRight > EDGE_THRESHOLD_PX;
-        const leftStrength = canScrollLeft ? Math.min(1, scroller.scrollLeft / EDGE_FADE_RAMP_PX) : 0;
-        const rightStrength = canScrollRight ? Math.min(1, remainingRight / EDGE_FADE_RAMP_PX) : 0;
 
-        shell.style.setProperty("--edge-fade-left", leftStrength.toFixed(3));
-        shell.style.setProperty("--edge-fade-right", rightStrength.toFixed(3));
         shell.classList.toggle("can-scroll-left", canScrollLeft);
         shell.classList.toggle("can-scroll-right", canScrollRight);
 
@@ -48,6 +43,29 @@ export function initGallery() {
         frameId = requestAnimationFrame(updateScrollIndicators);
     }
 
+    function resolveTargetScrollLeft(direction) {
+        const maxScrollLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+        const currentLeft = scroller.scrollLeft;
+        const fallbackStep = Math.max(240, Math.round(scroller.clientWidth * 0.72));
+        const items = Array.from(feed.querySelectorAll(".gallery-item"));
+
+        if (direction > 0) {
+            const nextItem = items.find((item) => item.offsetLeft > currentLeft + EDGE_THRESHOLD_PX);
+            if (nextItem) {
+                return Math.min(maxScrollLeft, nextItem.offsetLeft);
+            }
+            return Math.min(maxScrollLeft, currentLeft + fallbackStep);
+        }
+
+        const previousItem = [...items]
+            .reverse()
+            .find((item) => item.offsetLeft < currentLeft - EDGE_THRESHOLD_PX);
+        if (previousItem && currentLeft - previousItem.offsetLeft <= scroller.clientWidth) {
+            return Math.max(0, previousItem.offsetLeft);
+        }
+        return Math.max(0, currentLeft - fallbackStep);
+    }
+
     scroller.addEventListener("scroll", scheduleIndicatorUpdate, { passive: true });
 
     const resizeObserver = new ResizeObserver(scheduleIndicatorUpdate);
@@ -58,9 +76,8 @@ export function initGallery() {
         const button = event.target.closest("button[data-scroll]");
         if (!button || button.getAttribute("aria-disabled") === "true") return;
 
-        const scrollDistance = Math.max(280, Math.round(scroller.clientWidth * 0.72));
-        scroller.scrollBy({
-            left: Number(button.dataset.scroll) * scrollDistance,
+        scroller.scrollTo({
+            left: resolveTargetScrollLeft(Number(button.dataset.scroll)),
             behavior: mediaQueries.reducedMotion.matches ? "auto" : "smooth"
         });
     });

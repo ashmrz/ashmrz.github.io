@@ -120,6 +120,7 @@
     --radius-pill: 9999px;
 
     /* Spacing scale (0.25rem base unit) and layout rhythm */
+    --site-max-width: 1536px;
     --space-1: 0.25rem;
     --space-2: 0.5rem;
     --space-3: 0.75rem;
@@ -132,12 +133,14 @@
     --space-heading-content: var(--space-6);
     --space-card-block: var(--space-5);
     --space-card-inline: clamp(1.125rem, 0.9rem + 0.65vw, 1.5rem);
-    --space-card-gap: var(--space-3);
+    --space-card-gap: var(--space-4);
 }
 
 @media (width <= 768px) {
     :root {
         --space-page-inline: var(--space-4);
+        --space-heading-content: var(--space-5);
+        --space-card-gap: var(--space-3);
         --ambient-gradient:
             radial-gradient(ellipse 24rem 20rem at -8% 0%, rgba(0, 122, 255, 0.055), transparent 74%),
             radial-gradient(ellipse 22rem 18rem at 108% 22%, rgba(175, 82, 222, 0.016), transparent 76%);

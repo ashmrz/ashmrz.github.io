@@ -166,13 +166,11 @@
     }
 
     /*
-     * Shared horizontal scrollport edge masks for Experience and Gallery.
-     * Applied on the static shell wrapper (not the scrolling child) so hardware-decoded
-     * videos, card shadows, and borders composite uniformly from top to bottom.
-     * Sampled densely along S(t)^1.8 (quintic smootherstep) for C2 continuity with zero
-     * Mach banding and identical fade width across both carousels.
+     * Horizontal scrollport edge mask for the Experience timeline.
+     * Applied on the static shell wrapper (not the scrolling child) so card shadows
+     * and borders fade smoothly into the light canvas without clipping or Mach banding.
      */
-    :is(.timeline-shell, .gallery-shell) {
+    .timeline-shell {
         --scroll-edge-fade: 3.25rem;
         --edge-fade-left: 0;
         --edge-fade-right: 0;

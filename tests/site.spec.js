@@ -1026,6 +1026,53 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         expect(videoProps.sources[1].src).toMatch(/^\/media\/gallery\/web_optimized\/.+\.mp4$/);
 
         const scroller = page.locator("#gallery-scroll");
+        const layoutMetrics = await page.evaluate(() => {
+            const sectionRect = document.getElementById("gallery").getBoundingClientRect();
+            const titleRect = document.querySelector("#gallery .section-title").getBoundingClientRect();
+            const firstItemRect = document.querySelector(".gallery-item").getBoundingClientRect();
+            const shell = document.getElementById("gallery-shell");
+            const shellRect = shell.getBoundingClientRect();
+            const shellStyle = getComputedStyle(shell);
+            const expectedGap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--space-card-gap")) * 16;
+            const gapBetween = (selector, axis = "x") => {
+                const els = document.querySelectorAll(selector);
+                if (els.length < 2) return null;
+                const a = els[0].getBoundingClientRect();
+                const b = els[1].getBoundingClientRect();
+                return axis === "x" ? b.left - a.right : b.top - a.bottom;
+            };
+            const eduCards = document.querySelectorAll(".education-card");
+            const eduStacked = eduCards.length >= 2
+                && eduCards[1].getBoundingClientRect().top >= eduCards[0].getBoundingClientRect().bottom - 1;
+
+            return {
+                titleToFirstItemDrift: Math.abs(firstItemRect.left - titleRect.left),
+                shellLeftDrift: Math.abs(shellRect.left - sectionRect.left),
+                shellRightDrift: Math.abs(shellRect.right - sectionRect.right),
+                shellMaskImage: shellStyle.maskImage,
+                expectedGap,
+                heroGap: window.innerWidth > 900
+                    ? document.querySelector(".research-card").getBoundingClientRect().left
+                        - document.querySelector(".profile-card").getBoundingClientRect().right
+                    : null,
+                expGap: gapBetween(".timeline-item", "x"),
+                eduGap: gapBetween(".education-card", eduStacked ? "y" : "x"),
+                pubGap: gapBetween(".publication-card", "y"),
+                galGap: gapBetween(".gallery-item", "x")
+            };
+        });
+        expect(layoutMetrics.titleToFirstItemDrift).toBeLessThanOrEqual(1);
+        expect(layoutMetrics.shellLeftDrift).toBeLessThanOrEqual(1);
+        expect(layoutMetrics.shellRightDrift).toBeLessThanOrEqual(1);
+        expect(layoutMetrics.shellMaskImage).toBe("none");
+        expect(Math.abs(layoutMetrics.expGap - layoutMetrics.expectedGap)).toBeLessThanOrEqual(1);
+        expect(Math.abs(layoutMetrics.eduGap - layoutMetrics.expectedGap)).toBeLessThanOrEqual(1);
+        expect(Math.abs(layoutMetrics.pubGap - layoutMetrics.expectedGap)).toBeLessThanOrEqual(1);
+        expect(Math.abs(layoutMetrics.galGap - layoutMetrics.expectedGap)).toBeLessThanOrEqual(1);
+        if (layoutMetrics.heroGap !== null) {
+            expect(Math.abs(layoutMetrics.heroGap - layoutMetrics.expectedGap)).toBeLessThanOrEqual(1);
+        }
+
         const overflow = await scroller.evaluate((el) => el.scrollWidth - el.clientWidth);
         if (overflow > 4) {
             const nextButton = page.locator('#gallery-controls button[data-scroll="1"]');

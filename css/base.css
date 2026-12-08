@@ -178,7 +178,7 @@
         z-index: 1;
         box-sizing: border-box;
         width: 100%;
-        max-width: 1536px;
+        max-width: var(--site-max-width);
         margin-inline: auto;
         padding-inline: var(--space-page-inline);
     }

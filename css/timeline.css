@@ -130,7 +130,7 @@
 
     .timeline {
         display: flex;
-        gap: var(--space-6);
+        gap: var(--space-card-gap);
         width: max-content;
         padding: var(--timeline-bleed-top) var(--timeline-bleed-inline) var(--timeline-bleed-bottom);
     }
