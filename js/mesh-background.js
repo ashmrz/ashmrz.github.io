@@ -165,17 +165,23 @@ export function initMeshBackground() {
     let animationFrameId = 0;
 
     function resize() {
-        if (!uniforms || gl.isContextLost()) return;
+        if (!uniforms || gl.isContextLost()) return false;
 
-        const viewportWidth = Math.max(1, window.innerWidth);
-        const viewportHeight = Math.max(1, window.innerHeight);
+        // Read the fixed 100lvh canvas box so mobile browser URL bar show/hide never reallocates or stretches the mesh.
+        const viewportWidth = Math.max(1, canvas.clientWidth || window.innerWidth);
+        const viewportHeight = Math.max(1, canvas.clientHeight || window.innerHeight);
         const downscale = Math.min(1, MAX_BUFFER_DIMENSION / Math.max(viewportWidth, viewportHeight));
 
-        canvas.width = Math.max(MIN_BUFFER_DIMENSION, Math.round(viewportWidth * downscale));
-        canvas.height = Math.max(MIN_BUFFER_DIMENSION, Math.round(viewportHeight * downscale));
+        const nextWidth = Math.max(MIN_BUFFER_DIMENSION, Math.round(viewportWidth * downscale));
+        const nextHeight = Math.max(MIN_BUFFER_DIMENSION, Math.round(viewportHeight * downscale));
+        if (canvas.width === nextWidth && canvas.height === nextHeight) return false;
+
+        canvas.width = nextWidth;
+        canvas.height = nextHeight;
 
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.uniform2f(uniforms.resolutionUniform, canvas.width, canvas.height);
+        return true;
     }
 
     function renderFrame() {
@@ -242,8 +248,7 @@ export function initMeshBackground() {
     });
 
     window.addEventListener("resize", () => {
-        resize();
-        renderFrame();
+        if (resize()) renderFrame();
     }, { passive: true });
 
     document.addEventListener("visibilitychange", syncPlayback);
