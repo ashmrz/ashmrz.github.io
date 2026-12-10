@@ -82,8 +82,8 @@ test.describe("Website smoke, layout, and interaction checks", () => {
             "Home",
             "Experience",
             "Education",
-            "Publications",
-            "Gallery"
+            "Gallery",
+            "Publications"
         ]);
 
         await navList.getByRole("button", { name: "Publications" }).click();
@@ -455,7 +455,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         expect(firstMetrics.maxDrift).toBeLessThanOrEqual(1.5);
     });
 
-    test("expanding the last publication above gallery expands strictly downward without scroll anchoring", async ({ page }) => {
+    test("expanding the last publication above footer expands strictly downward without scroll anchoring", async ({ page }) => {
         await page.goto("/");
 
         const lastCard = page.locator(".publication-card.is-expandable").last();
@@ -464,9 +464,9 @@ test.describe("Website smoke, layout, and interaction checks", () => {
             window.scrollTo({ top: Math.max(0, docTop - 220), behavior: "instant" });
         });
 
-        const galleryTop = await page.locator("#gallery").evaluate((el) => el.getBoundingClientRect().top);
+        const footerTop = await page.locator(".site-footer").evaluate((el) => el.getBoundingClientRect().top);
         const viewportHeight = await page.evaluate(() => window.innerHeight);
-        expect(galleryTop).toBeLessThan(viewportHeight);
+        expect(footerTop).toBeLessThan(viewportHeight);
 
         const bottomBefore = await lastCard.evaluate((el) => el.getBoundingClientRect().bottom);
         await lastCard.evaluate((el) => {

@@ -35,7 +35,7 @@
 @layer base {
     html {
         scroll-behavior: smooth;
-        /* Prevent browser scroll anchoring on lower sections (e.g. Gallery) from pushing disclosures upward. */
+        /* Prevent browser scroll anchoring on lower content (e.g. footer) from pushing disclosures upward. */
         overflow-anchor: none;
     }
 
