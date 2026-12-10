@@ -259,11 +259,11 @@
 
 %-------------------------------------------------------------------------------
 % Talk Entry (with consistent right-aligned date)
-% Usage: \cvtalk[url]{Title}{Venue}{Date}
+% Usage: \cvtalk[url]{Title}{Venue}{Date}[Optional Link Label]
 %-------------------------------------------------------------------------------
-\NewDocumentCommand{\cvtalk}{o m m m}{%
+\NewDocumentCommand{\cvtalk}{o m m m o}{%
     \item \IfValueTF{#1}{\href{#1}{\textbf{#2}}}{\textbf{#2}}, #3%
-    \IfValueT{#1}{\ {\fontsize{8.3pt}{10pt}\selectfont\color{cvaccent}\href{#1}{[Video]}}}%
+    \IfValueT{#1}{\IfValueT{#5}{\ {\fontsize{8.3pt}{10pt}\selectfont\color{cvaccent}\href{#1}{[#5]}}}}%
     \hfill{\fontsize{8.7pt}{11pt}\selectfont\color{cvmuted}#4}%
 }
 
