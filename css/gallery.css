@@ -195,7 +195,8 @@
 
     @media (width <= 768px) {
         .gallery-shell {
-            --gallery-min-height: clamp(200px, 30dvh, 240px);
+            /* Size from viewport width rather than dynamic viewport height so mobile URL bar show/hide never resizes cards during scroll. */
+            --gallery-min-height: clamp(200px, 52vw, 240px);
         }
     }
 }

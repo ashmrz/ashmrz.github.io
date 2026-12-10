@@ -1111,6 +1111,23 @@ test.describe("Website smoke, layout, and interaction checks", () => {
             await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
             await expect(page.locator("#gallery-shell")).toHaveClass(/can-scroll-left/);
         }
+
+        // Simulating mobile browser URL bar show/hide (viewport height change at constant width) must not resize gallery videos.
+        const currentViewport = page.viewportSize();
+        if (currentViewport && currentViewport.width <= 768) {
+            const measureGallery = () => page.evaluate(() => ({
+                mediaHeights: Array.from(document.querySelectorAll(".gallery-media")).map((el) => Math.round(el.getBoundingClientRect().height)),
+                sectionHeight: Math.round(document.getElementById("gallery").getBoundingClientRect().height)
+            }));
+            const before = await measureGallery();
+            await page.setViewportSize({ width: currentViewport.width, height: Math.max(480, currentViewport.height - 140) });
+            const shrunk = await measureGallery();
+            await page.setViewportSize(currentViewport);
+            const restored = await measureGallery();
+
+            expect(shrunk).toEqual(before);
+            expect(restored).toEqual(before);
+        }
     });
 
     test("passes automated WCAG 2.1/2.2 AA accessibility checks across page, nav popover, and search suggestions", async ({ page }) => {
