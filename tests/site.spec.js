@@ -217,7 +217,7 @@ test.describe("Website smoke, layout, and interaction checks", () => {
 
         // Searching when starting at the section heading should also dock the search bar at top.
         await page.locator("#publication-search-clear-inline").click();
-        await expect(visibleCards).toHaveCount(27);
+        await expect(visibleCards).toHaveCount(papersData.length);
         await searchInput.blur();
         await page.evaluate(() => {
             const section = document.getElementById("publications");
@@ -260,7 +260,12 @@ test.describe("Website smoke, layout, and interaction checks", () => {
         const afterHeight = (await mediaBox.boundingBox()).height;
         expect(Math.abs(afterHeight - beforeHeight)).toBeLessThanOrEqual(1.5);
 
-        const abstractLinks = firstCard.locator(".abstract-content a");
+        const cosmosCard = page.locator("#cosmos-simulation");
+        await cosmosCard.scrollIntoViewIfNeeded();
+        await cosmosCard.locator(".publication-title").click();
+        await expect(cosmosCard).toHaveClass(/is-expanded/);
+
+        const abstractLinks = cosmosCard.locator(".abstract-content a");
         await expect(abstractLinks).toHaveCount(3);
         const linkMetadata = await abstractLinks.evaluateAll((links) => links.map((link) => ({
             href: link.getAttribute("href"),
